@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barangay Indigency Request</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e9eef3; --card: #fff; --ink: #14233b; --muted: #526079;
+    --line: #b9c4d4; --accent: #1f4fa3; --on: #fff; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1624; --card: #18223a; --ink: #e8eefb; --muted: #9fb0cc;
+      --line: #34425f; --accent: #8fb4ff; --on: #0f1624; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 "Public Sans", system-ui, sans-serif;
+  }
+  main { max-width: 26rem; margin: 0 auto; }
+  h1 { font-size: 1.6rem; line-height: 1.15; font-weight: 800; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: var(--muted); }
+  label { display: block; font-weight: 600; margin-bottom: 14px; }
+  input, select, button {
+    display: block; width: 100%; margin-top: 6px; padding: 12px;
+    font: inherit; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--card); color: var(--ink);
+  }
+  button { background: var(--accent); color: var(--on); border-color: var(--accent); font-weight: 600; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .stub { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  .stub div { padding: 16px; text-align: center; }
+  .stub div + div { border-top: 2px dashed var(--line); }
+  .stub strong { display: block; font-size: 1.2rem; overflow-wrap: anywhere; }
+  #qr { display: inline-block; padding: 12px; background: #fff; color: #14233b; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Certificate of indigency request</h1>
+  <p>Demo only. Use made-up details.</p>
+
+  <form id="form">
+    <label>First name <input id="first" required autocomplete="given-name"></label>
+    <label>Middle name (if any) <input id="middle" autocomplete="additional-name"></label>
+    <label>Surname <input id="last" required autocomplete="family-name"></label>
+    <label>Purok / street address <input id="address" required></label>
+    <label>Purpose
+      <select id="purpose" required>
+        <option value="">Choose one</option>
+        <option>Medical assistance</option>
+        <option>Burial assistance</option>
+        <option>School / scholarship</option>
+        <option>Legal assistance</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <label>Details (optional) <input id="details" placeholder="Name of school or hospital"></label>
+    <button type="button" id="send">Get my QR code</button>
+  </form>
+
+  <section id="result" hidden>
+    <div class="stub">
+      <div>
+        <strong id="name"></strong>
+        <span id="info"></span>
+      </div>
+      <div>
+        <span id="qr"></span>
+        <strong id="ref"></strong>
+      </div>
+    </div>
+    <p>Screenshot this and show it to the barangay staff.</p>
+    <button type="button" id="again">New request</button>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+
+  $("send").onclick = () => {
+    // Remove extra spaces, then check the required fields
+    document.querySelectorAll("input").forEach(i => i.value = i.value.trim());
+    if (!$("form").reportValidity()) return;
+
+    // Request number: date + 4 random digits (the database will do this later)
+    const d = new Date();
+    const date = d.getFullYear() +
+      String(d.getMonth() + 1).padStart(2, "0") +
+      String(d.getDate()).padStart(2, "0");
+    const ref = "IND-" + date + "-" + String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+
+    $("name").textContent = [$("first").value, $("middle").value, $("last").value].filter(Boolean).join(" ");
+    $("info").textContent = [$("purpose").value, $("details").value, $("address").value].filter(Boolean).join(", ");
+    $("ref").textContent = ref;
+
+    $("qr").textContent = "";
+    if (window.QRCode) new QRCode($("qr"), { text: ref, width: 180, height: 180 });
+    else $("qr").textContent = "Connect to the internet to show the QR code.";
+
+    $("form").hidden = true;
+    $("result").hidden = false;
+    window.scrollTo(0, 0);
+  };
+
+  $("again").onclick = () => {
+    $("form").reset();
+    $("form").hidden = false;
+    $("result").hidden = true;
+  };
+</script>
+</body>
+</html>
