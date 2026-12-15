@@ -1,6 +1,8 @@
 <?php
 require __DIR__ . "/auth.php";
 
+enforce_session_timeout();
+
 if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
@@ -31,7 +33,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: admin.php");
             exit;
         } catch (PDOException $e) {
-            $error = "Could not add the account. The username may be taken.";
+            error_log("Admin add staff failed: " . $e->getMessage());
+            $error = "Could not add the account. The username may already be taken.";
         }
     }
 }

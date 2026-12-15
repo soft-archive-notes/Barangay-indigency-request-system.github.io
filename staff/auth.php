@@ -5,6 +5,35 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 require_once __DIR__ . "/../config/database.php";
 
+define("SESSION_IDLE_TIMEOUT", 1800);
+
+function enforce_session_timeout(): void {
+    if (!isset($_SESSION["staff_id"])) {
+        return;
+    }
+    $now = time();
+    $last = (int) ($_SESSION["last_activity"] ?? $now);
+    if (($now - $last) >= SESSION_IDLE_TIMEOUT) {
+        $_SESSION = [];
+        if (ini_get("session.use_cookies")) {
+            $params = session_get_cookie_params();
+            setcookie(
+                session_name(),
+                "",
+                $now - 42000,
+                $params["path"],
+                $params["domain"],
+                $params["secure"],
+                $params["httponly"]
+            );
+        }
+        session_destroy();
+        header("Location: login.php?timeout=1");
+        exit;
+    }
+    $_SESSION["last_activity"] = $now;
+}
+
 function h(?string $s): string {
     return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
 }

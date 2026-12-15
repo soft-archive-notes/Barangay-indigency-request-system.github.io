@@ -22,6 +22,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $_SESSION["staff_id"] = $user["id"];
         $_SESSION["username"] = $user["username"];
         $_SESSION["role"] = $user["role"];
+            $_SESSION["last_activity"] = time();
         header("Location: dashboard.php");
         exit;
     }
@@ -31,5 +32,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 page_top("Staff Login");
 echo '<h2 class="group-title">Sign In</h2>';
+if (isset($_GET["timeout"]) && $_GET["timeout"] === "1" && $error === "") {
+    $error = "Your session expired after 30 minutes of inactivity. Please log in again.";
+}
+
 account_form("Log in", $error);
 page_bottom();

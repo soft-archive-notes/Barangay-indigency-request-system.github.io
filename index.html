@@ -42,11 +42,6 @@
     }
 
     .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
       margin-bottom: 18px;
     }
 
@@ -64,24 +59,6 @@
       font-weight: 700;
       color: var(--accent);
       letter-spacing: -0.02em;
-    }
-
-    .staff-link {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--accent);
-      text-decoration: none;
-      padding: 8px 14px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      box-shadow: var(--shadow);
-      white-space: nowrap;
-    }
-
-    .staff-link:hover {
-      border-color: var(--accent);
-      background: var(--surface-soft);
     }
 
     .group-card {
@@ -169,17 +146,18 @@
     .actions-row {
       display: flex;
       justify-content: flex-end;
-      gap: 12px;
+      gap: 10px;
       margin-top: 8px;
+      flex-wrap: wrap;
     }
 
     button {
-      padding: 11px 22px;
+      padding: 11px 20px;
       border: 0;
       border-radius: 8px;
       background: var(--accent);
       color: var(--on);
-      font: 600 0.95rem/1.2 inherit;
+      font: 600 0.94rem/1.2 inherit;
       cursor: pointer;
     }
 
@@ -265,9 +243,26 @@
       margin: 0 0 18px;
     }
 
+    .page-footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--label);
+    }
+
+    .page-footer a {
+      color: var(--label);
+      text-decoration: none;
+    }
+
+    .page-footer a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
     @media print {
       body { background: #ffffff; padding: 0; }
-      .top-bar, form, #again, #print { display: none !important; }
+      .top-bar, form, #again, #print, #copy, .page-footer { display: none !important; }
       .stub-card { border: 0; box-shadow: none; padding: 0; }
     }
   </style>
@@ -279,7 +274,6 @@
         <div class="brand-kicker">Republic of the Philippines &bull; Barangay Service</div>
         <h1>Certificate of Indigency Request</h1>
       </div>
-      <a class="staff-link" href="staff/login.php">Staff Portal</a>
     </div>
 
     <p id="error" class="error" hidden></p>
@@ -324,7 +318,7 @@
           </label>
           <label>
             <span class="field-label">Details (Optional)</span>
-            <input id="details" name="details" maxlength="255" placeholder="Name of school or hospital">
+            <input id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief note">
           </label>
         </div>
       </section>
@@ -342,10 +336,15 @@
       <div id="qr"></div>
       <p class="note">Save or screenshot this stub. Show the QR code or request number at the barangay hall.</p>
       <div class="actions-row" style="justify-content:center;">
+        <button type="button" id="copy" class="btn-secondary">Copy code</button>
         <button type="button" id="print" class="btn-secondary">Print</button>
         <button type="button" id="again">New request</button>
       </div>
     </section>
+
+    <footer class="page-footer">
+      <a href="staff/login.php">Staff Portal</a>
+    </footer>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -358,11 +357,18 @@
       $("error").scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
 
+    const trimFields = () => {
+      ["first", "middle", "last", "address", "details"].forEach(id => {
+        $(id).value = $(id).value.trim();
+      });
+    };
+
     const showResult = data => {
       $("error").hidden = true;
       $("code").textContent = data.request_number;
       $("name").textContent = [$("first").value, $("middle").value, $("last").value].filter(Boolean).join(" ");
       $("info").textContent = [$("purpose").value, $("details").value, $("address").value].filter(Boolean).join(", ");
+      $("copy").textContent = "Copy code";
       $("qr").innerHTML = "";
       if (window.QRCode) {
         new QRCode($("qr"), { text: data.request_number, width: 176, height: 176 });
@@ -373,6 +379,13 @@
 
     $("form").onsubmit = async event => {
       event.preventDefault();
+      trimFields();
+
+      if (!$("first").value || !$("middle").value || !$("last").value || !$("address").value || !$("purpose").value) {
+        showError("Please fill out all required fields.");
+        return;
+      }
+
       $("submit").disabled = true;
       $("error").hidden = true;
 
@@ -386,6 +399,17 @@
       } catch (err) {
         showError(err.message || "Could not submit your request.");
         $("submit").disabled = false;
+      }
+    };
+
+    $("copy").onclick = async () => {
+      const code = $("code").textContent.trim();
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        $("copy").textContent = "Copied";
+      } catch (_) {
+        $("copy").textContent = code;
       }
     };
 

@@ -1,12 +1,18 @@
 <?php
 require __DIR__ . "/auth.php";
 
+enforce_session_timeout();
+
 if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
 }
 
 $ref = strtoupper(trim((string) ($_POST["ref"] ?? $_GET["ref"] ?? "")));
+$statusFilter = strtolower(trim((string) ($_GET["status"] ?? "all")));
+if (!in_array($statusFilter, ["all", "pending", "approved", "rejected"], true)) {
+    $statusFilter = "all";
+}
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -31,10 +37,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if ($stmt->rowCount() > 0) {
                 log_action($pdo, $statuses[$action], $ref);
             }
-            header("Location: dashboard.php?ref=" . rawurlencode($ref));
+            $query = "ref=" . rawurlencode($ref);
+            if ($statusFilter !== "all") {
+                $query .= "&status=" . rawurlencode($statusFilter);
+            }
+            header("Location: dashboard.php?" . $query);
             exit;
         } catch (PDOException $e) {
-            $error = "Could not update: " . $e->getMessage();
+            error_log("Dashboard status update failed: " . $e->getMessage());
+            $error = "Could not update request status. Please try again.";
         }
     }
 }
@@ -43,15 +54,50 @@ if ($ref !== "") {
     $stmt = $pdo->prepare("SELECT * FROM requests WHERE request_number = ?");
     $stmt->execute([$ref]);
     $requests = $stmt->fetchAll();
+} elseif ($statusFilter !== "all") {
+    $stmt = $pdo->prepare("SELECT * FROM requests WHERE status = ? ORDER BY id DESC LIMIT 50");
+    $stmt->execute([$statusFilter]);
+    $requests = $stmt->fetchAll();
 } else {
     $requests = $pdo->query("SELECT * FROM requests ORDER BY id DESC LIMIT 50")->fetchAll();
 }
 
 $token = h(csrf_token());
+$role = strtolower((string) ($_SESSION["role"] ?? "staff"));
 
 page_top($ref === "" ? "Requests" : "Request");
 
 echo '<style>
+  .toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .filter-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .filter-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--label);
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .filter-pill:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-pill.active {
+    background: var(--accent);
+    color: var(--on);
+    border-color: var(--accent);
+  }
   .req-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
   @media (min-width: 720px) {
     .req-grid.multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -94,6 +140,9 @@ echo '<style>
   .req-name { font-weight: 700; font-size: 1rem; margin-bottom: 3px; overflow-wrap: anywhere; }
   .req-meta { font-size: 0.86rem; color: var(--label); line-height: 1.45; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 10px; margin-top: 14px; }
+  @media (max-width: 520px) {
+    .actions { flex-direction: column; }
+  }
   .actions button { flex: 1; }
   .reject { background: var(--bad); color: #fff; }
   .reject:hover { background: #991b1b; }
@@ -111,10 +160,25 @@ echo '<style>
     font-weight: 600;
   }
   .btn-outline:hover { border-color: var(--accent); background: var(--surface-soft); }
-  .logout-bar {
+  .session-bar {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
     margin-top: 20px;
+    padding: 14px 18px;
+    background: var(--card);
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .session-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    color: var(--label);
   }
   .btn-logout {
     background: var(--card);
@@ -131,9 +195,18 @@ if ($error !== "") {
 }
 
 if ($ref === "") {
-    if (($_SESSION["role"] ?? "") === "admin") {
-        echo '<div style="margin-bottom:14px;"><a class="nav-btn" href="admin.php">Staff Accounts &amp; Activity</a></div>';
+    echo '<div class="toolbar-row">';
+    echo '<div class="filter-pills">';
+    foreach (["all" => "All", "pending" => "Pending", "approved" => "Approved", "rejected" => "Rejected"] as $key => $label) {
+        $activeClass = $statusFilter === $key ? "filter-pill active" : "filter-pill";
+        $href = $key === "all" ? "dashboard.php" : "dashboard.php?status=" . $key;
+        echo '<a class="' . $activeClass . '" href="' . $href . '">' . h($label) . '</a>';
     }
+    echo '</div>';
+    if ($role === "admin") {
+        echo '<a class="nav-btn" href="admin.php">Staff Accounts &amp; Activity</a>';
+    }
+    echo '</div>';
 
     echo '<section class="group-card">
       <h2 class="group-title">Lookup Request</h2>
@@ -141,6 +214,7 @@ if ($ref === "") {
         <div>
           <span class="field-label">Claim Stub QR Code</span>
           <button type="button" id="scan" class="btn-scan" style="width:100%;">Scan QR code</button>
+          <span class="hint">Requires HTTPS and camera permission.</span>
           <div id="reader"></div>
         </div>
         <form method="get">
@@ -155,14 +229,17 @@ if ($ref === "") {
       </div>
     </section>';
 } else {
-    echo '<div style="margin-bottom:14px;"><a class="nav-btn" href="dashboard.php">&larr; Back to all requests</a></div>';
+    echo '<div class="toolbar-row"><a class="nav-btn" href="dashboard.php">&larr; Back to all requests</a></div>';
 }
 
 echo '<section class="group-card">';
-echo '<h2 class="group-title">' . ($ref === "" ? "Recent Requests" : "Matching Request") . '</h2>';
+$heading = $ref !== ""
+    ? "Matching Request"
+    : ($statusFilter === "all" ? "Recent Requests" : ucfirst($statusFilter) . " Requests");
+echo '<h2 class="group-title">' . h($heading) . '</h2>';
 
 if (!$requests) {
-    echo $ref === "" ? '<p class="empty">No requests yet.</p>' : '<p class="empty">No request has that number.</p>';
+    echo $ref === "" ? '<p class="empty">No matching requests found.</p>' : '<p class="empty">No request has that number.</p>';
 } else {
     $gridClass = ($ref === "" && count($requests) > 1) ? "req-grid multi" : "req-grid";
     echo '<div class="' . $gridClass . '">';
@@ -201,9 +278,17 @@ if (!$requests) {
 }
 echo '</section>';
 
-echo '<form method="post" class="logout-bar">
-<input type="hidden" name="token" value="' . $token . '">
-<button name="action" value="logout" class="btn-logout">Log out (' . h($_SESSION["username"]) . ')</button></form>';
+$roleBadgeClass = $role === "admin" ? "badge-pending" : "badge-approved";
+echo '<div class="session-bar">
+  <div class="session-meta">
+    <span>Signed in as <strong>' . h($_SESSION["username"]) . '</strong></span>
+    <span class="badge ' . $roleBadgeClass . '">' . h($role) . '</span>
+  </div>
+  <form method="post" style="margin:0;">
+    <input type="hidden" name="token" value="' . $token . '">
+    <button name="action" value="logout" class="btn-logout">Log out</button>
+  </form>
+</div>';
 
 if ($ref === "") {
 ?>
@@ -213,7 +298,7 @@ if ($ref === "") {
 
   button.onclick = () => {
     if (!window.Html5Qrcode) {
-      alert("The scanner did not load. Check your internet.");
+      alert("The scanner did not load. Check your internet connection or enter the request number manually.");
       return;
     }
     button.disabled = true;
@@ -229,7 +314,7 @@ if ($ref === "") {
       }
     ).catch(() => {
       button.disabled = false;
-      alert("Could not open the camera. Use https:// and allow camera access.");
+      alert("Could not open the camera. Use https://, allow camera access, or search by request number.");
     });
   };
 </script>
