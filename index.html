@@ -42,10 +42,10 @@
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   @media (max-width: 360px) { .row-2 { grid-template-columns: 1fr; } }
   label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
-  .field-wrap { position: relative; margin-top: 5px; }
-  .field-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+  .field-wrap { display: block; position: relative; margin-top: 6px; }
+  .field-icon { position: absolute; left: 12px; top: 12px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
   input, select, button { display: block; width: 100%; font: inherit; border-radius: 10px; }
-  input, select { padding: 10px 12px 10px 35px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); font-size: 0.94rem; font-weight: 500; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+  input, select { padding: 11px 14px 11px 38px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); font-size: 0.94rem; font-weight: 500; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
   input::placeholder { color: var(--muted); opacity: 0.7; }
   input:hover, select:hover { border-color: var(--accent); }
   input:focus, select:focus { outline: none; border-color: var(--accent); background: var(--card); box-shadow: 0 0 0 3px rgba(20, 50, 99, 0.14); }
@@ -98,7 +98,7 @@
       <label>Select Purpose <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><select id="purpose" name="purpose" required><option value="">Choose one</option><option>Medical assistance</option><option>Burial assistance</option><option>School / scholarship</option><option>Legal assistance</option><option>Other</option></select></span></label>
       <span class="group-title">Additional Details (Optional)</span>
       <label>Institution or Specifics <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M13 8h4"/><path d="M13 12h4"/><path d="M13 16h4"/></svg><input id="details" name="details" maxlength="255" placeholder="e.g., Name of school or hospital"></span></label>
-      <button type="button" id="send" class="btn-primary">Submit Request &amp; Generate Stub &rarr;</button>
+      <button type="button" id="send" class="btn-primary" style="white-space:nowrap;">Submit Request &amp; Generate Stub &rarr;</button>
       <p id="error" role="alert"></p>
       <p class="foot-note"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Your claim stub &amp; QR code will be generated immediately upon submission.</span></p>
     </form>
