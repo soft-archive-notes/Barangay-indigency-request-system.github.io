@@ -278,7 +278,44 @@
 
     <p id="error" class="error" hidden></p>
 
-    <form id="form">
+    
+<div id="availability-front-view" style="max-width:720px; margin:20px auto; padding:0 14px;">
+  <div style="background:#ffffff; border-radius:12px; padding:18px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+      <h2 style="margin:0; font-size:1.15rem;">Barangay Office Availability</h2>
+      <span id="front-status-badge" style="padding:5px 12px; border-radius:999px; font-weight:600; font-size:0.85rem; background:#eef2f6;">
+        Checking status...
+      </span>
+    </div>
+    <p id="front-status-note" style="margin:10px 0 6px; font-size:0.95rem;">
+      Fetching real-time office availability...
+    </p>
+    <p id="front-status-meta" style="margin:0 0 14px; font-size:0.8rem; opacity:0.7;"></p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" id="btn-go-request-form" style="padding:10px 16px; border-radius:10px; border:0; background:#111827; color:#fff; font-weight:600; cursor:pointer;">
+        Continue to Indigency Request Form
+      </button>
+      <button type="button" id="btn-refresh-status" style="padding:10px 14px; border-radius:10px; border:1px solid #d1d5db; background:#fff; color:#111827; font-weight:500; cursor:pointer;">
+        Refresh Status
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="request-form-view" style="display:none; max-width:720px; margin:20px auto; padding:0 14px;">
+  <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+    <button type="button" id="btn-back-availability" style="padding:8px 12px; border-radius:10px; border:1px solid #d1d5db; background:#fff; color:#111827; font-weight:500; cursor:pointer;">
+      &larr; Back to Office Availability
+    </button>
+    <span id="form-status-pill" style="padding:4px 10px; border-radius:999px; font-size:0.82rem; font-weight:600; background:#eef2f6;">
+      Office Status: Checking...
+    </span>
+  </div>
+  <div id="form-soft-warning" style="display:none; margin-bottom:14px; padding:12px 14px; border-radius:12px; background:#fef3c7; color:#92400e; font-size:0.9rem;">
+    <strong>Notice:</strong> The barangay office is currently not in full regular operation. You can still submit your request now—staff will process it once normal office hours or operations resume.
+  </div>
+  <div id="indigency-form-container">
+<form id="form">
       <section class="group-card">
         <h2 class="group-title">Applicant Name</h2>
         <div class="grid-3">
@@ -327,6 +364,105 @@
         <button id="submit">Submit Request</button>
       </div>
     </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  const frontView = document.getElementById("availability-front-view");
+  const formView = document.getElementById("request-form-view");
+  const goBtn = document.getElementById("btn-go-request-form");
+  const backBtn = document.getElementById("btn-back-availability");
+  const refreshBtn = document.getElementById("btn-refresh-status");
+  const badge = document.getElementById("front-status-badge");
+  const noteEl = document.getElementById("front-status-note");
+  const metaEl = document.getElementById("front-status-meta");
+  const pillEl = document.getElementById("form-status-pill");
+  const warnEl = document.getElementById("form-soft-warning");
+
+  function showFormView() {
+    if (frontView) frontView.style.display = "none";
+    if (formView) formView.style.display = "block";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function showFrontView() {
+    if (formView) formView.style.display = "none";
+    if (frontView) frontView.style.display = "block";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderOfficeStatus(data) {
+    const st = (data && data.status) ? String(data.status).toLowerCase() : "open";
+    const note = (data && data.note) ? String(data.note) : "";
+    const updatedAt = (data && data.updated_at) ? String(data.updated_at) : "";
+    const updatedBy = (data && data.updated_by) ? String(data.updated_by) : "";
+
+    let label = "OPEN";
+    let bg = "#dcfce7";
+    let fg = "#166534";
+    if (st === "limited") {
+      label = "LIMITED / FIELD DUTY";
+      bg = "#fef3c7";
+      fg = "#92400e";
+    } else if (st === "closed") {
+      label = "CLOSED";
+      bg = "#fee2e2";
+      fg = "#991b1b";
+    }
+
+    if (badge) {
+      badge.textContent = label;
+      badge.style.background = bg;
+      badge.style.color = fg;
+    }
+    if (pillEl) {
+      pillEl.textContent = "Office: " + label;
+      pillEl.style.background = bg;
+      pillEl.style.color = fg;
+    }
+    if (noteEl) {
+      noteEl.textContent = note || (
+        st === "open"
+          ? "The barangay office is open and accepting indigency requests."
+          : st === "limited"
+          ? "The barangay office is operating with limited capacity or on field duty."
+          : "The barangay office is currently closed."
+      );
+    }
+    if (metaEl) {
+      metaEl.textContent = updatedAt
+        ? "Last updated: " + updatedAt + (updatedBy ? " by " + updatedBy : "")
+        : "";
+    }
+    if (warnEl) {
+      warnEl.style.display = (st === "open") ? "none" : "block";
+    }
+  }
+
+  async function fetchOfficeStatus() {
+    try {
+      const res = await fetch("api/office-status.php?_=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("Network response not ok");
+      const data = await res.json();
+      renderOfficeStatus(data);
+    } catch (err) {
+      renderOfficeStatus({
+        status: "open",
+        note: "Live status temporarily unreachable. You may still proceed to submit your request.",
+      });
+    }
+  }
+
+  if (goBtn) goBtn.addEventListener("click", () => { fetchOfficeStatus(); showFormView(); });
+  if (backBtn) backBtn.addEventListener("click", () => { fetchOfficeStatus(); showFrontView(); });
+  if (refreshBtn) refreshBtn.addEventListener("click", fetchOfficeStatus);
+
+  fetchOfficeStatus();
+  setInterval(fetchOfficeStatus, 30000);
+})();
+</script>
+
 
     <section id="result" class="stub-card" hidden>
       <h2>Claim Stub</h2>

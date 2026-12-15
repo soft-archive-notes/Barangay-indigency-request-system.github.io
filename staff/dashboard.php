@@ -3,6 +3,21 @@ require __DIR__ . "/auth.php";
 
 enforce_session_timeout();
 
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "update_office_status") {
+    check_token();
+    $new_status = (string) ($_POST["office_status"] ?? "open");
+    $new_note = (string) ($_POST["office_note"] ?? "");
+    $actor = (string) ($_SESSION["username"] ?? "staff");
+    set_office_status($pdo, $new_status, $new_note, $actor);
+    $log_stmt = $pdo->prepare(
+        "INSERT INTO logs (actor, action, target, created_at) VALUES (?, 'set_office_status', ?, NOW())"
+    );
+    $log_stmt->execute([$actor, $new_status . ($new_note !== "" ? ": " . $new_note : "")]);
+    header("Location: dashboard.php?status_updated=1");
+    exit;
+}
+
+
 if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
@@ -66,6 +81,57 @@ $token = h(csrf_token());
 $role = strtolower((string) ($_SESSION["role"] ?? "staff"));
 
 page_top($ref === "" ? "Requests" : "Request");
+
+?>
+<?php
+$office_state = get_office_status($pdo);
+$cur_status = $office_state["status"] ?? "open";
+$cur_note = $office_state["note"] ?? "";
+$cur_by = $office_state["updated_by"] ?? "";
+$cur_at = $office_state["updated_at"] ?? "";
+?>
+<section class="card" aria-label="Office Availability" style="margin-bottom: 16px;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+    <div>
+      <h3 style="margin:0;">Barangay Office Availability</h3>
+      <p style="margin:4px 0 0; font-size:0.9rem; opacity:0.8;">
+        Current: <strong><?= htmlspecialchars(strtoupper($cur_status), ENT_QUOTES, "UTF-8") ?></strong>
+        <?php if ($cur_at !== ""): ?>
+          · Updated <?= htmlspecialchars($cur_at, ENT_QUOTES, "UTF-8") ?>
+          <?php if ($cur_by !== ""): ?>by <?= htmlspecialchars($cur_by, ENT_QUOTES, "UTF-8") ?><?php endif; ?>
+        <?php endif; ?>
+      </p>
+    </div>
+    <?php if (isset($_GET["status_updated"]) && $_GET["status_updated"] === "1"): ?>
+      <span style="font-size:0.88rem; padding:4px 10px; border-radius:999px; background:#e6f4ea; color:#137333;">
+        Status updated
+      </span>
+    <?php endif; ?>
+  </div>
+  <form method="POST" style="display:grid; gap:10px;">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8") ?>">
+    <input type="hidden" name="action" value="update_office_status">
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+      <label style="display:grid; gap:4px; font-size:0.9rem;">
+        Status
+        <select name="office_status" style="padding:8px 10px; border-radius:10px; border:1px solid #d0d7de;">
+          <option value="open" <?= $cur_status === "open" ? "selected" : "" ?>>Open (Normal Operations)</option>
+          <option value="limited" <?= $cur_status === "limited" ? "selected" : "" ?>>Limited / Field Duty</option>
+          <option value="closed" <?= $cur_status === "closed" ? "selected" : "" ?>>Closed</option>
+        </select>
+      </label>
+      <label style="display:grid; gap:4px; font-size:0.9rem;">
+        Office Note / Hours
+        <input type="text" name="office_note" maxlength="180" value="<?= htmlspecialchars($cur_note, ENT_QUOTES, "UTF-8") ?>" placeholder="e.g., Open 8AM–5PM or Field duty until 1PM" style="padding:8px 10px; border-radius:10px; border:1px solid #d0d7de;">
+      </label>
+    </div>
+    <div>
+      <button type="submit" style="padding:9px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:600;">
+        Save Office Availability
+      </button>
+    </div>
+  </form>
+</section>
 
 echo '<style>
   .toolbar-row {
@@ -319,6 +385,5 @@ if ($ref === "") {
   };
 </script>
 <?php
-}
 
 page_bottom();
