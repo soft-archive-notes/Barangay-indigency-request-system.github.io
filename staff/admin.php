@@ -39,73 +39,56 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 page_top("Admin");
 
 echo '<style>
-  h2 {
-    font-size: 0.96rem;
-    font-weight: 800;
-    color: var(--ink);
-    margin: 22px 0 10px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--line-soft);
+  @media (min-width: 720px) {
+    .admin-top { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; align-items: start; }
   }
   .account-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
   }
-  .account-name {
-    font-weight: 700;
-    font-size: 0.96rem;
-  }
+  .account-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .account-name { font-weight: 600; font-size: 0.94rem; overflow-wrap: anywhere; }
   .role-badge {
     display: inline-block;
     padding: 2px 9px;
     border-radius: 999px;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
-  .role-admin {
-    background: rgba(198, 138, 18, 0.14);
-    color: var(--gold);
-    border: 1px solid rgba(198, 138, 18, 0.35);
+  .role-admin { background: rgba(198,138,18,0.14); color: var(--gold); border: 1px solid rgba(198,138,18,0.35); }
+  .role-staff { background: var(--surface-soft); color: var(--accent); border: 1px solid var(--line); }
+  .log-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
   }
-  .role-staff {
-    background: var(--card);
-    color: var(--accent);
-    border: 1px solid var(--line);
-  }
-  .log-line {
-    font-size: 0.92rem;
-    line-height: 1.45;
-  }
+  .log-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .log-line { font-size: 0.9rem; line-height: 1.45; overflow-wrap: anywhere; }
   .log-ref {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 700;
     color: var(--accent);
   }
-  .log-time {
-    display: block;
-    margin-top: 4px;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-  .empty {
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.9rem;
-    padding: 10px 0;
-  }
+  .log-time { display: block; margin-top: 3px; font-size: 0.76rem; color: var(--label); }
+  .empty { text-align: center; color: var(--label); font-size: 0.9rem; padding: 10px 0; margin: 0; }
 </style>';
 
-echo '<a class="link" href="dashboard.php">Back to requests</a>';
+echo '<div style="margin-bottom:14px;"><a class="nav-btn" href="dashboard.php">&larr; Back to requests</a></div>';
 
-echo '<h2>Add staff account</h2>';
+echo '<div class="admin-top">';
+echo '<div><h2 class="group-title">Add Staff Account</h2>';
 account_form("Add staff", $error);
+echo '</div>';
 
-echo '<h2>Accounts</h2>';
+echo '<section class="group-card"><h2 class="group-title">Accounts</h2>';
 $accounts = $pdo->query("SELECT username, role FROM staff ORDER BY username")->fetchAll();
 if (!$accounts) {
     echo '<p class="empty">No staff accounts found.</p>';
@@ -113,28 +96,31 @@ if (!$accounts) {
     foreach ($accounts as $s) {
         $role = $s["role"] ?? "staff";
         $roleClass = $role === "admin" ? "role-admin" : "role-staff";
-        echo '<article class="account-row">
+        echo '<div class="account-row">
             <span class="account-name">' . h($s["username"]) . '</span>
             <span class="role-badge ' . $roleClass . '">' . h($role) . '</span>
-        </article>';
+        </div>';
     }
 }
+echo '</section>';
+echo '</div>';
 
-echo '<h2>Recent activity</h2>';
+echo '<section class="group-card"><h2 class="group-title">Recent Activity</h2>';
 $logs = $pdo->query("SELECT * FROM logs ORDER BY id DESC LIMIT 50")->fetchAll();
 if (!$logs) {
     echo '<p class="empty">No activity logged yet.</p>';
 } else {
     foreach ($logs as $log) {
         $reqNum = trim((string) ($log["request_number"] ?? ""));
-        echo '<article>
+        echo '<div class="log-row">
             <div class="log-line">
                 <strong>' . h($log["username"]) . '</strong> ' . h($log["action"]) .
                 ($reqNum !== "" ? ' <span class="log-ref">' . h($reqNum) . '</span>' : '') . '
             </div>
             <small class="log-time">' . h($log["created_at"]) . '</small>
-        </article>';
+        </div>';
     }
 }
+echo '</section>';
 
 page_bottom();

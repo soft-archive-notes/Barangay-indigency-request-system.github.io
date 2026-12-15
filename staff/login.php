@@ -7,25 +7,29 @@ if (isset($_SESSION["staff_id"])) {
 }
 
 $error = "";
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     check_token();
-    $stmt = $pdo->prepare("SELECT * FROM staff WHERE username = ?");
-    $stmt->execute([trim($_POST["username"] ?? "")]);
-    $staff = $stmt->fetch();
+    $username = trim($_POST["username"] ?? "");
+    $password = $_POST["password"] ?? "";
 
-    if ($staff && password_verify($_POST["password"] ?? "", $staff["password_hash"])) {
+    $stmt = $pdo->prepare("SELECT id, username, password_hash, role FROM staff WHERE username = ?");
+    $stmt->execute([$username]);
+    $user = $stmt->fetch();
+
+    if ($user && password_verify($password, $user["password_hash"])) {
         session_regenerate_id(true);
-        $_SESSION["staff_id"] = $staff["id"];
-        $_SESSION["username"] = $staff["username"];
-        $_SESSION["role"] = $staff["role"];
+        $_SESSION["staff_id"] = $user["id"];
+        $_SESSION["username"] = $user["username"];
+        $_SESSION["role"] = $user["role"];
         header("Location: dashboard.php");
         exit;
     }
 
-    sleep(1); // slows down password guessing
     $error = "Wrong username or password.";
 }
 
-page_top("Staff login");
+page_top("Staff Login");
+echo '<h2 class="group-title">Sign In</h2>';
 account_form("Log in", $error);
 page_bottom();
