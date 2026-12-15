@@ -68,16 +68,20 @@ function make_log_table(PDO $pdo): void {
 }
 
 function log_action(PDO $pdo, string $action, string $ref = ""): void {
-    make_log_table($pdo);
-    $stmt = $pdo->prepare(
-        "INSERT INTO logs (staff_id, username, action, request_number) VALUES (?, ?, ?, ?)"
-    );
-    $stmt->execute([
-        (int) ($_SESSION["staff_id"] ?? 0),
-        (string) ($_SESSION["username"] ?? ""),
-        $action,
-        $ref
-    ]);
+    try {
+        make_log_table($pdo);
+        $stmt = $pdo->prepare(
+            "INSERT INTO logs (staff_id, username, action, request_number) VALUES (?, ?, ?, ?)"
+        );
+        $stmt->execute([
+            (int) ($_SESSION["staff_id"] ?? 0),
+            (string) ($_SESSION["username"] ?? ""),
+            $action,
+            $ref
+        ]);
+    } catch (Throwable $e) {
+        error_log("Activity log failed: " . $e->getMessage());
+    }
 }
 
 function account_form(string $buttonLabel, string $error = ""): void {

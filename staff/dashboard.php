@@ -10,7 +10,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "updat
     $actor = (string) ($_SESSION["username"] ?? "staff");
     set_office_status($pdo, $new_status, $new_note, $actor);
     $log_stmt = $pdo->prepare(
-        "INSERT INTO logs (actor, action, target, created_at) VALUES (?, 'set_office_status', ?, NOW())"
+        "INSERT INTO logs (username, action, request_number, created_at) VALUES (?, 'set_office_status', LEFT(?, 50), NOW())"
     );
     $log_stmt->execute([$actor, $new_status . ($new_note !== "" ? ": " . $new_note : "")]);
     header("Location: dashboard.php?status_updated=1");
@@ -109,7 +109,7 @@ $cur_at = $office_state["updated_at"] ?? "";
     <?php endif; ?>
   </div>
   <form method="POST" style="display:grid; gap:10px;">
-    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8") ?>">
+    <input type="hidden" name="token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8") ?>">
     <input type="hidden" name="action" value="update_office_status">
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
       <label style="display:grid; gap:4px; font-size:0.9rem;">
@@ -133,6 +133,7 @@ $cur_at = $office_state["updated_at"] ?? "";
   </form>
 </section>
 
+<?php
 echo '<style>
   .toolbar-row {
     display: flex;
@@ -385,5 +386,5 @@ if ($ref === "") {
   };
 </script>
 <?php
-
+}
 page_bottom();

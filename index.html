@@ -281,6 +281,7 @@
               ? `<div class="ref-code">Reference #: ${String(data.request_number).replace(/[<>&"]/g, "")}</div>`
               : "";
             feedbackEl.innerHTML = `<strong>${String(data.message || "Request submitted.").replace(/[<>&"]/g, "")}</strong>${refHtml}`;
+            setTimeout(() => feedbackEl.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
             const _ref = data.request_number ? String(data.request_number).replace(/[<>&"]/g, "") : "";
             if (_ref && typeof window.QRCode === "function") {
               const qrBox = document.createElement("div");
