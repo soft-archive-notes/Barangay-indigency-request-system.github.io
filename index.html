@@ -308,5 +308,24 @@
       });
     })();
   </script>
+<script id="submit-guard">
+(() => {
+  let busy = false;
+  const realFetch = window.fetch.bind(window);
+  const setBusy = on => {
+    busy = on;
+    document.querySelectorAll('form button:not([type="button"]):not([type="reset"]), form input[type="submit"]')
+      .forEach(b => { b.disabled = on; b.style.opacity = on ? "0.6" : ""; });
+  };
+  document.addEventListener("submit", e => {
+    if (busy) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  window.fetch = (input, init) => {
+    if (!String(input.url || input).includes("submit-request")) return realFetch(input, init);
+    setBusy(true);
+    return realFetch(input, init).finally(() => setBusy(false));
+  };
+})();
+</script>
 </body>
 </html>
