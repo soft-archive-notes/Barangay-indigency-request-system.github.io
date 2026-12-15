@@ -4,359 +4,148 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barangay Indigency Request</title>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #eef2f7;
-    --card: #ffffff;
-    --surface-soft: #f8fafc;
-    --ink: #132238;
-    --muted: #4e5e76;
-    --line: #cbd5e1;
-    --line-soft: #e2e8f0;
-    --accent: #1b3b73;
-    --accent-hover: #142d59;
-    --gold: #b45309;
-    --gold-soft: rgba(180, 83, 9, 0.1);
-    --on: #ffffff;
-    --bad: #b91c1c;
-    --bad-bg: #fef2f2;
-    --bad-line: #fecaca;
-    --shadow: 0 1px 3px rgba(19, 34, 56, 0.06), 0 8px 24px rgba(19, 34, 56, 0.05);
+    --bg: #e8eef6; --card: #ffffff; --surface-soft: #f8fafc; --ink: #10213a;
+    --muted: #52627a; --line: #cbd5e1; --line-soft: #e2e8f0; --accent: #143263;
+    --accent-mid: #1d4687; --gold: #c68a12; --gold-light: #e5b449; --green: #16a34a;
+    --on: #ffffff; --bad: #b91c1c; --bad-bg: #fef2f2; --bad-line: #fecaca;
+    --shadow: 0 2px 6px rgba(16, 33, 58, 0.05), 0 12px 28px rgba(16, 33, 58, 0.08);
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0c1320;
-      --card: #152035;
-      --surface-soft: #1b2842;
-      --ink: #edf2fc;
-      --muted: #9eb0cc;
-      --line: #2d3d5c;
-      --line-soft: #24324d;
-      --accent: #6ea0ff;
-      --accent-hover: #8ab4ff;
-      --gold: #fbbf24;
-      --gold-soft: rgba(251, 191, 36, 0.14);
-      --on: #0c1320;
-      --bad: #fca5a5;
-      --bad-bg: rgba(185, 28, 28, 0.18);
-      --bad-line: rgba(252, 165, 165, 0.35);
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 10px 24px rgba(0, 0, 0, 0.28);
+      --bg: #0a111e; --card: #131e33; --surface-soft: #1a2740; --ink: #eef3fc;
+      --muted: #98abc7; --line: #2d3e5e; --line-soft: #22314d; --accent: #6ea0ff;
+      --accent-mid: #4e83eb; --gold: #f5b942; --gold-light: #fcd378; --green: #4ade80;
+      --on: #0a111e; --bad: #fca5a5; --bad-bg: rgba(185, 28, 28, 0.2); --bad-line: rgba(252, 165, 165, 0.35);
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.3), 0 14px 30px rgba(0, 0, 0, 0.35);
       color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    padding: 20px 16px 36px;
-    background: var(--bg);
-    color: var(--ink);
-    font: 16px/1.5 "Public Sans", system-ui, -apple-system, sans-serif;
-  }
-  main {
-    max-width: 27rem;
-    margin: 0 auto;
-  }
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    margin-bottom: 14px;
-    background: var(--card);
-    border: 1px solid var(--line-soft);
-    border-top: 3px solid var(--accent);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-  }
-  .emblem {
-    flex: 0 0 auto;
-    width: 42px;
-    height: 42px;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-    background: var(--gold-soft);
-    color: var(--gold);
-  }
-  .topbar-kicker {
-    display: block;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-  .topbar-title {
-    display: block;
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-  .panel {
-    background: var(--card);
-    border: 1px solid var(--line-soft);
-    border-radius: 12px;
-    padding: 20px 18px;
-    box-shadow: var(--shadow);
-  }
-  .panel-head {
-    padding-bottom: 14px;
-    margin-bottom: 18px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-  h1 {
-    font-size: 1.5rem;
-    line-height: 1.2;
-    font-weight: 800;
-    letter-spacing: -0.015em;
-    margin: 0 0 6px;
-  }
-  .subtitle {
-    margin: 0;
-    font-size: 0.92rem;
-    color: var(--muted);
-  }
-  label {
-    display: block;
-    font-size: 0.9rem;
-    font-weight: 700;
-    margin-bottom: 14px;
-  }
-  .hint {
-    display: block;
-    margin-top: 4px;
-    font-size: 0.8rem;
-    font-weight: 400;
-    color: var(--muted);
-  }
-  input, select, button {
-    display: block;
-    width: 100%;
-    font: inherit;
-    border-radius: 8px;
-  }
-  input, select {
-    margin-top: 6px;
-    padding: 11px 13px;
-    border: 1px solid var(--line);
-    background: var(--surface-soft);
-    color: var(--ink);
-    transition: border-color 0.15s ease, background-color 0.15s ease;
-  }
-  input:hover, select:hover {
-    border-color: var(--accent);
-  }
-  button {
-    margin-top: 18px;
-    padding: 12px 16px;
-    background: var(--accent);
-    color: var(--on);
-    border: 1px solid var(--accent);
-    font-weight: 700;
-    cursor: pointer;
-    transition: background-color 0.15s ease, opacity 0.15s ease;
-  }
-  button:hover:not(:disabled) {
-    background: var(--accent-hover);
-    border-color: var(--accent-hover);
-  }
-  button:disabled {
-    opacity: 0.65;
-    cursor: not-allowed;
-  }
-  :focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
-  }
-  #error:not(:empty) {
-    margin-top: 14px;
-    padding: 11px 13px;
-    border-radius: 8px;
-    border: 1px solid var(--bad-line);
-    background: var(--bad-bg);
-    color: var(--bad);
-    font-size: 0.9rem;
-    font-weight: 600;
-  }
-  .stub {
-    background: var(--surface-soft);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-    margin-bottom: 14px;
-  }
-  .stub div {
-    padding: 18px 16px;
-    text-align: center;
-  }
-  .stub div + div {
-    border-top: 2px dashed var(--line);
-    background: var(--card);
-  }
-  .stub-label {
-    display: block;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  .stub strong {
-    display: block;
-    font-size: 1.2rem;
-    font-weight: 800;
-    overflow-wrap: anywhere;
-  }
-  #info {
-    display: block;
-    margin-top: 6px;
-    font-size: 0.9rem;
-    color: var(--muted);
-  }
-  #qr {
-    display: inline-block;
-    padding: 12px;
-    margin: 4px auto 10px;
-    border-radius: 8px;
-    border: 1px solid var(--line-soft);
-    background: #ffffff;
-    color: #132238;
-  }
-  #ref {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 1rem;
-    color: var(--accent);
-  }
-  .note {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--muted);
-    text-align: center;
-  }
+  body { margin: 0; padding: 18px 14px 36px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Public Sans", system-ui, -apple-system, sans-serif; }
+  main { max-width: 28rem; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; gap: 13px; padding: 14px 16px; margin-bottom: 12px; background: var(--card); border: 1px solid var(--line-soft); border-top: 3px solid var(--gold); border-radius: 14px; box-shadow: var(--shadow); }
+  .seal { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fffdf7, #f4ead2); border: 2px solid var(--gold); display: grid; place-items: center; color: var(--accent); box-shadow: inset 0 0 0 2px rgba(20, 50, 99, 0.15); }
+  .topbar-kicker { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+  .topbar-title { display: block; font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; margin-top: 1px; }
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; padding: 2px 9px; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--line-soft); font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .panel { position: relative; background: var(--card); border: 1px solid var(--line-soft); border-radius: 16px; padding: 22px 18px 20px; box-shadow: var(--shadow); overflow: hidden; }
+  .panel::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 108px; background-image: radial-gradient(circle at 50% 0%, rgba(198, 138, 18, 0.08), transparent 72%); pointer-events: none; }
+  .panel-head { position: relative; text-align: center; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--line-soft); }
+  .title-badge { display: inline-block; padding: 8px 18px; border-radius: 10px; background: linear-gradient(180deg, var(--accent-mid), var(--accent)); color: var(--on); font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; box-shadow: 0 4px 12px rgba(20, 50, 99, 0.22); }
+  .subtitle { margin: 8px 0 0; font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+  .group-title { display: block; font-size: 0.86rem; font-weight: 800; color: var(--ink); margin-bottom: 6px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 360px) { .row-2 { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
+  .field-wrap { position: relative; margin-top: 5px; }
+  .field-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+  input, select, button { display: block; width: 100%; font: inherit; border-radius: 10px; }
+  input, select { padding: 10px 12px 10px 35px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); font-size: 0.94rem; font-weight: 500; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+  input::placeholder { color: var(--muted); opacity: 0.7; }
+  input:hover, select:hover { border-color: var(--accent); }
+  input:focus, select:focus { outline: none; border-color: var(--accent); background: var(--card); box-shadow: 0 0 0 3px rgba(20, 50, 99, 0.14); }
+  .hint { display: block; margin-top: 4px; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+  .btn-primary { margin-top: 16px; padding: 13px 16px; background: linear-gradient(180deg, var(--accent-mid), var(--accent)); color: var(--on); border: 1.5px solid var(--gold-light); font-size: 0.95rem; font-weight: 700; letter-spacing: 0.01em; cursor: pointer; box-shadow: 0 4px 12px rgba(20, 50, 99, 0.22); }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+  .foot-note { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: 0.76rem; line-height: 1.4; color: var(--muted); }
+  .foot-note svg { flex: 0 0 auto; margin-top: 1px; color: var(--accent); }
+  #error:not(:empty) { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--bad-line); background: var(--bad-bg); color: var(--bad); font-size: 0.86rem; font-weight: 600; }
+  .stub { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+  .stub div { padding: 18px 16px; text-align: center; }
+  .stub div + div { border-top: 2px dashed var(--line); background: var(--card); }
+  .stub-label { display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .stub strong { display: block; font-size: 1.18rem; font-weight: 800; overflow-wrap: anywhere; }
+  #info { display: block; margin-top: 6px; font-size: 0.88rem; color: var(--muted); }
+  #qr { display: inline-block; padding: 12px; margin: 4px auto 10px; border-radius: 10px; border: 1px solid var(--line-soft); background: #ffffff; color: #10213a; }
+  #ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem; color: var(--accent); }
+  .note { margin: 0; font-size: 0.85rem; color: var(--muted); text-align: center; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <header class="topbar" aria-label="Portal header">
-    <div class="emblem" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z"/>
-        <circle cx="12" cy="11" r="2.5"/>
-        <path d="M8.5 16.5c1-1.3 2.2-2 3.5-2s2.5.7 3.5 2"/>
-      </svg>
+    <div class="seal" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z"/><circle cx="12" cy="11" r="2.5"/><path d="M8.5 16.5c1-1.3 2.2-2 3.5-2s2.5.7 3.5 2"/></svg>
     </div>
     <div>
-      <span class="topbar-kicker">Barangay Service Portal</span>
-      <span class="topbar-title">Indigency Request &amp; Verification</span>
+      <span class="topbar-kicker">Republic of the Philippines</span>
+      <span class="topbar-title">BARANGAY SERVICE PORTAL</span>
+      <span class="status-pill"><span class="status-dot"></span> Official E-Service &bull; Indigency</span>
     </div>
   </header>
-
   <section class="panel">
     <div class="panel-head">
-      <h1>Certificate of indigency request</h1>
-      <p class="subtitle">Demo only. Use made-up details.</p>
+      <h1 class="title-badge">Certificate of Indigency</h1>
+      <p class="subtitle">Online Application &amp; Claim Verification</p>
     </div>
-
     <form id="form">
-      <label>First name <input id="first" name="first" maxlength="100" required></label>
-      <label>Middle name (if any) <input id="middle" name="middle" maxlength="100"></label>
-      <label>Surname <input id="last" name="last" maxlength="100" required></label>
-      <label>Purok / street address
-        <input id="address" name="address" maxlength="255" required>
-        <span class="hint">Include your Purok or street name.</span>
-      </label>
-      <label>Purpose
-        <select id="purpose" name="purpose" required>
-          <option value="">Choose one</option>
-          <option>Medical assistance</option>
-          <option>Burial assistance</option>
-          <option>School / scholarship</option>
-          <option>Legal assistance</option>
-          <option>Other</option>
-        </select>
-      </label>
-      <label>Details (optional)
-        <input id="details" name="details" maxlength="255" placeholder="Name of school or hospital">
-      </label>
-      <button type="button" id="send">Submit request</button>
+      <span class="group-title">Full Name</span>
+      <div class="row-2">
+        <label>First name <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input id="first" name="first" maxlength="100" required></span></label>
+        <label>Middle name <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input id="middle" name="middle" maxlength="100" required></span></label>
+      </div>
+      <label>Surname <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input id="last" name="last" maxlength="100" required></span></label>
+      <span class="group-title">Residential Address</span>
+      <label>Purok / Street Address <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><input id="address" name="address" maxlength="255" required></span><span class="hint">Include Purok, street name, or landmark</span></label>
+      <span class="group-title">Purpose of Request</span>
+      <label>Select Purpose <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><select id="purpose" name="purpose" required><option value="">Choose one</option><option>Medical assistance</option><option>Burial assistance</option><option>School / scholarship</option><option>Legal assistance</option><option>Other</option></select></span></label>
+      <span class="group-title">Additional Details (Optional)</span>
+      <label>Institution or Specifics <span class="field-wrap"><svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M13 8h4"/><path d="M13 12h4"/><path d="M13 16h4"/></svg><input id="details" name="details" maxlength="255" placeholder="e.g., Name of school or hospital"></span></label>
+      <button type="button" id="send" class="btn-primary">Submit Request &amp; Generate Stub &rarr;</button>
       <p id="error" role="alert"></p>
+      <p class="foot-note"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Your claim stub &amp; QR code will be generated immediately upon submission.</span></p>
     </form>
-
     <section id="result" hidden>
       <div class="stub">
-        <div>
-          <span class="stub-label">Applicant Summary</span>
-          <strong id="name"></strong>
-          <span id="info"></span>
-        </div>
-        <div>
-          <span class="stub-label">Claim Stub &amp; QR</span>
-          <span id="qr"></span>
-          <strong id="ref"></strong>
-        </div>
+        <div><span class="stub-label">Applicant Summary</span><strong id="name"></strong><span id="info"></span></div>
+        <div><span class="stub-label">Claim Stub &amp; QR</span><span id="qr"></span><strong id="ref"></strong></div>
       </div>
       <p class="note">Request saved. Screenshot this and show it to the barangay staff.</p>
-      <button type="button" id="again">New request</button>
+      <button type="button" id="again" class="btn-primary">New Request</button>
     </section>
   </section>
 </main>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
   const $ = id => document.getElementById(id);
-
   function showStub(ref) {
     $("name").textContent = [$("first").value, $("middle").value, $("last").value].filter(Boolean).join(" ");
     $("info").textContent = [$("purpose").value, $("details").value, $("address").value].filter(Boolean).join(", ");
     $("ref").textContent = ref;
-
     $("qr").textContent = "";
     if (window.QRCode) new QRCode($("qr"), { text: ref, width: 180, height: 180 });
     else $("qr").textContent = "QR code did not load. Keep your request number.";
-
     $("form").hidden = true;
     $("result").hidden = false;
     window.scrollTo(0, 0);
   }
-
   $("send").onclick = async () => {
     document.querySelectorAll("input").forEach(i => i.value = i.value.trim());
     if (!$("form").reportValidity()) return;
-
     $("error").textContent = "";
     $("send").disabled = true;
     $("send").textContent = "Submitting…";
-
     try {
-      // Send the form to PHP, which saves it and returns the request number
-      const res = await fetch("api/submit-request.php", {
-        method: "POST",
-        body: new FormData($("form"))
-      }).catch(() => { throw new Error("Can't reach the server. Check your connection."); });
-
-      const data = await res.json().catch(() => {
-        throw new Error("The server reply was not readable (code " + res.status + ").");
-      });
-
+      const res = await fetch("api/submit-request.php", { method: "POST", body: new FormData($("form")) })
+        .catch(() => { throw new Error("Can't reach the server. Check your connection."); });
+      const data = await res.json().catch(() => { throw new Error("The server reply was not readable (code " + res.status + ")."); });
       if (!data.success) throw new Error(data.error || "Request failed.");
       showStub(data.request_number);
     } catch (e) {
       $("error").textContent = e.message;
     } finally {
       $("send").disabled = false;
-      $("send").textContent = "Submit request";
+      $("send").textContent = "Submit Request & Generate Stub →";
     }
   };
-
-  $("again").onclick = () => {
-    $("form").reset();
-    $("form").hidden = false;
-    $("result").hidden = true;
-  };
+  $("again").onclick = () => { $("form").reset(); $("form").hidden = false; $("result").hidden = true; };
 </script>
 </body>
 </html>
