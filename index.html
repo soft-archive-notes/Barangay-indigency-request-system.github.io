@@ -1,562 +1,311 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Barangay Indigency Request</title>
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Certificate of Indigency Request — Barangay Service Portal</title>
   <style>
     :root {
-      --bg: #f3f5f8;
-      --card: #ffffff;
-      --surface-soft: #f8fafc;
-      --ink: #1e293b;
-      --muted: #94a3b8;
-      --label: #64748b;
-      --line: #cbd5e1;
-      --line-soft: #e2e8f0;
-      --accent: #143263;
-      --accent-2: #1e427d;
-      --gold: #c68a12;
-      --on: #ffffff;
-      --bad: #b91c1c;
-      --bad-bg: #fef2f2;
-      --bad-line: #fecaca;
-      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-subtle: #f0f3f8;
+      --text: #111827;
+      --muted: #5b6475;
+      --border: #e5e9f0;
+      --accent: #13294b;
+      --accent-hover: #0d1d36;
+      --open-bg: #e7f6ec;
+      --open-fg: #156936;
+      --limited-bg: #fff6e0;
+      --limited-fg: #8a5300;
+      --closed-bg: #fdecec;
+      --closed-fg: #a61b1b;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 8px 28px rgba(17, 24, 39, 0.05);
     }
-
     * { box-sizing: border-box; }
-
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      padding: 24px 16px 56px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
-      color: var(--ink);
-      font: 15px/1.5 "Public Sans", system-ui, -apple-system, sans-serif;
-      overflow-x: hidden;
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
-
-    .wrap {
-      max-width: 720px;
-      margin: 0 auto;
+    .container { max-width: 760px; margin: 0 auto; padding: 20px 18px 64px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .brand-tag { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b45309; }
+    .staff-link {
+      font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none;
+      padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
     }
-
-    .top-bar {
-      margin-bottom: 18px;
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow); margin-bottom: 18px;
     }
-
-    .brand-kicker {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--gold);
+    .hero h1 { margin: 6px 0 10px; font-size: clamp(28px, 6vw, 38px); line-height: 1.15; letter-spacing: -0.025em; font-weight: 750; }
+    .hero p { margin: 0 0 20px; color: var(--muted); font-size: 15.5px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; border: 0;
+      border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; padding: 13px 18px;
+      cursor: pointer; text-decoration: none;
     }
-
-    h1 {
-      margin: 2px 0 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--accent);
-      letter-spacing: -0.02em;
+    .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-subtle); color: var(--text); border: 1px solid var(--border); }
+    .status-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .status-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .card-label { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+    .pill-open { background: var(--open-bg); color: var(--open-fg); }
+    .pill-limited { background: var(--limited-bg); color: var(--limited-fg); }
+    .pill-closed { background: var(--closed-bg); color: var(--closed-fg); }
+    .refresh-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .status-note { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    .banner { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; display: none; }
+    .banner-limited { display: block; background: var(--limited-bg); color: var(--limited-fg); }
+    .banner-closed { display: block; background: var(--closed-bg); color: var(--closed-fg); }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+    .step-item { background: var(--surface-subtle); border-radius: var(--radius-md); padding: 14px; }
+    .step-num { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+    .step-title { font-size: 14.5px; font-weight: 700; margin-bottom: 4px; }
+    .step-desc { font-size: 13.5px; color: var(--muted); margin: 0; }
+    .section-heading { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.015em; }
+    .section-sub { margin: 0 0 20px; color: var(--muted); font-size: 14.5px; }
+    .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } .card { padding: 20px; } }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    .hint { display: block; font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+    input[type="text"], select, textarea {
+      width: 100%; border: 1px solid #d5dce7; border-radius: var(--radius-sm);
+      padding: 11px 13px; font-size: 15px; font-family: inherit; color: var(--text); background: #ffffff;
     }
-
-    .group-card {
-      background: var(--card);
-      border: 1px solid var(--line-soft);
-      border-radius: 12px;
-      padding: 22px 24px;
-      box-shadow: var(--shadow);
-      margin-bottom: 16px;
-    }
-
-    @media (max-width: 600px) {
-      .group-card { padding: 18px 16px; }
-    }
-
-    .group-title {
-      margin: 0 0 16px;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px 16px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px 16px;
-    }
-
-    @media (max-width: 640px) {
-      .grid-3, .grid-2 {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .span-full {
-      grid-column: 1 / -1;
-    }
-
-    label {
-      display: block;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 500;
-      color: var(--label);
-      margin-bottom: 6px;
-    }
-
-    input, select {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--card);
-      color: var(--ink);
-      font: 0.95rem/1.35 inherit;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-
-    input::placeholder {
-      color: var(--muted);
-    }
-
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(20, 50, 99, 0.1);
-    }
-
-    .hint {
-      display: block;
-      margin-top: 5px;
-      font-size: 0.78rem;
-      color: var(--label);
-    }
-
-    .actions-row {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 8px;
-      flex-wrap: wrap;
-    }
-
-    button {
-      padding: 11px 20px;
-      border: 0;
-      border-radius: 8px;
-      background: var(--accent);
-      color: var(--on);
-      font: 600 0.94rem/1.2 inherit;
-      cursor: pointer;
-    }
-
-    button:hover { background: var(--accent-2); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .btn-secondary {
-      background: var(--card);
-      color: var(--accent);
-      border: 1px solid var(--line);
-    }
-
-    .btn-secondary:hover {
-      background: var(--surface-soft);
-      border-color: var(--accent);
-    }
-
-    @media (max-width: 640px) {
-      .actions-row button { width: 100%; }
-    }
-
-    .error {
-      margin: 0 0 16px;
-      padding: 11px 14px;
-      border-radius: 8px;
-      background: var(--bad-bg);
-      color: var(--bad);
-      border: 1px solid var(--bad-line);
-      font-size: 0.9rem;
-    }
-
-    .stub-card {
-      background: var(--card);
-      border: 1px solid var(--line-soft);
-      border-radius: 12px;
-      padding: 24px;
-      box-shadow: var(--shadow);
-      text-align: center;
-    }
-
-    .stub-card h2 {
-      margin: 0 0 6px;
-      font-size: 1.15rem;
-      color: var(--accent);
-    }
-
-    #code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 1.1rem;
-      font-weight: 700;
-      color: var(--accent);
-      margin: 6px 0 2px;
-    }
-
-    #name {
-      font-weight: 700;
-      font-size: 1rem;
-      margin: 8px 0 2px;
-    }
-
-    #info {
-      color: var(--label);
-      font-size: 0.9rem;
-      margin: 0 0 14px;
-    }
-
-    #qr {
-      display: flex;
-      justify-content: center;
-      margin: 14px 0;
-    }
-
-    #qr img, #qr canvas {
-      padding: 10px;
-      background: #ffffff;
-      border: 1px solid var(--line-soft);
-      border-radius: 10px;
-    }
-
-    .note {
-      font-size: 0.84rem;
-      color: var(--label);
-      margin: 0 0 18px;
-    }
-
-    .page-footer {
-      margin-top: 24px;
-      text-align: center;
-      font-size: 0.8rem;
-      color: var(--label);
-    }
-
-    .page-footer a {
-      color: var(--label);
-      text-decoration: none;
-    }
-
-    .page-footer a:hover {
-      color: var(--accent);
-      text-decoration: underline;
-    }
-
-    @media print {
-      body { background: #ffffff; padding: 0; }
-      .top-bar, form, #again, #print, #copy, .page-footer { display: none !important; }
-      .stub-card { border: 0; box-shadow: none; padding: 0; }
-    }
-  </style>
-</head>
+    textarea { min-height: 84px; resize: vertical; }
+    .alert { border-radius: var(--radius-sm); padding: 13px 15px; margin-bottom: 16px; font-size: 14px; display: none; }
+    .alert-error { display: block; background: var(--closed-bg); color: var(--closed-fg); font-weight: 600; }
+    .alert-success { display: block; background: var(--open-bg); color: var(--open-fg); }
+    .ref-code { display: inline-block; margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 15px; background: rgba(255, 255, 255, 0.75); padding: 4px 10px; border-radius: 8px; }
+    .creators-card p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; }
+    .creators-card p:last-child { margin-bottom: 0; }
+  .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}.qr-caption{font-size:12.5px;font-weight:600}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
 <body>
-  <div class="wrap">
-    <div class="top-bar">
-      <div>
-        <div class="brand-kicker">Republic of the Philippines &bull; Barangay Service</div>
-        <h1>Certificate of Indigency Request</h1>
-      </div>
-    </div>
+  <div class="container">
+    <header class="topbar">
+      <span class="brand-tag">Republic of the Philippines &bull; Barangay Service</span>
+      <a class="staff-link" href="staff/login.php">Staff Portal</a>
+    </header>
 
-    <p id="error" class="error" hidden></p>
-
-    
-<div id="availability-front-view" style="max-width:720px; margin:20px auto; padding:0 14px;">
-  <div style="background:#ffffff; border-radius:12px; padding:18px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-      <h2 style="margin:0; font-size:1.15rem;">Barangay Office Availability</h2>
-      <span id="front-status-badge" style="padding:5px 12px; border-radius:999px; font-weight:600; font-size:0.85rem; background:#eef2f6;">
-        Checking status...
-      </span>
-    </div>
-    <p id="front-status-note" style="margin:10px 0 6px; font-size:0.95rem;">
-      Fetching real-time office availability...
-    </p>
-    <p id="front-status-meta" style="margin:0 0 14px; font-size:0.8rem; opacity:0.7;"></p>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <button type="button" id="btn-go-request-form" style="padding:10px 16px; border-radius:10px; border:0; background:#111827; color:#fff; font-weight:600; cursor:pointer;">
-        Continue to Indigency Request Form
-      </button>
-      <button type="button" id="btn-refresh-status" style="padding:10px 14px; border-radius:10px; border:1px solid #d1d5db; background:#fff; color:#111827; font-weight:500; cursor:pointer;">
-        Refresh Status
-      </button>
-    </div>
-  </div>
-</div>
-
-<div id="request-form-view" style="display:none; max-width:720px; margin:20px auto; padding:0 14px;">
-  <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-    <button type="button" id="btn-back-availability" style="padding:8px 12px; border-radius:10px; border:1px solid #d1d5db; background:#fff; color:#111827; font-weight:500; cursor:pointer;">
-      &larr; Back to Office Availability
-    </button>
-    <span id="form-status-pill" style="padding:4px 10px; border-radius:999px; font-size:0.82rem; font-weight:600; background:#eef2f6;">
-      Office Status: Checking...
-    </span>
-  </div>
-  <div id="form-soft-warning" style="display:none; margin-bottom:14px; padding:12px 14px; border-radius:12px; background:#fef3c7; color:#92400e; font-size:0.9rem;">
-    <strong>Notice:</strong> The barangay office is currently not in full regular operation. You can still submit your request now—staff will process it once normal office hours or operations resume.
-  </div>
-  <div id="indigency-form-container">
-<form id="form">
-      <section class="group-card">
-        <h2 class="group-title">Applicant Name</h2>
-        <div class="grid-3">
-          <label>
-            <span class="field-label">First Name</span>
-            <input id="first" name="first" maxlength="100" required>
-          </label>
-          <label>
-            <span class="field-label">Middle Name</span>
-            <input id="middle" name="middle" maxlength="100" required>
-          </label>
-          <label>
-            <span class="field-label">Last Name</span>
-            <input id="last" name="last" maxlength="100" required>
-          </label>
-        </div>
-      </section>
-
-      <section class="group-card">
-        <h2 class="group-title">Address &amp; Request Details</h2>
-        <div class="grid-2">
-          <label class="span-full">
-            <span class="field-label">Purok / Street Address</span>
-            <input id="address" name="address" maxlength="255" required>
-            <span class="hint">Include purok, street name, or landmark.</span>
-          </label>
-          <label>
-            <span class="field-label">Purpose</span>
-            <select id="purpose" name="purpose" required>
-              <option value="">Choose one</option>
-              <option>Medical assistance</option>
-              <option>Burial assistance</option>
-              <option>School / scholarship</option>
-              <option>Legal assistance</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <label>
-            <span class="field-label">Details (Optional)</span>
-            <input id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief note">
-          </label>
-        </div>
-      </section>
-
-      <div class="actions-row">
-        <button id="submit">Submit Request</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<script>
-(function () {
-  const frontView = document.getElementById("availability-front-view");
-  const formView = document.getElementById("request-form-view");
-  const goBtn = document.getElementById("btn-go-request-form");
-  const backBtn = document.getElementById("btn-back-availability");
-  const refreshBtn = document.getElementById("btn-refresh-status");
-  const badge = document.getElementById("front-status-badge");
-  const noteEl = document.getElementById("front-status-note");
-  const metaEl = document.getElementById("front-status-meta");
-  const pillEl = document.getElementById("form-status-pill");
-  const warnEl = document.getElementById("form-soft-warning");
-
-  function showFormView() {
-    if (frontView) frontView.style.display = "none";
-    if (formView) formView.style.display = "block";
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function showFrontView() {
-    if (formView) formView.style.display = "none";
-    if (frontView) frontView.style.display = "block";
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function renderOfficeStatus(data) {
-    const st = (data && data.status) ? String(data.status).toLowerCase() : "open";
-    const note = (data && data.note) ? String(data.note) : "";
-    const updatedAt = (data && data.updated_at) ? String(data.updated_at) : "";
-    const updatedBy = (data && data.updated_by) ? String(data.updated_by) : "";
-
-    let label = "OPEN";
-    let bg = "#dcfce7";
-    let fg = "#166534";
-    if (st === "limited") {
-      label = "LIMITED / FIELD DUTY";
-      bg = "#fef3c7";
-      fg = "#92400e";
-    } else if (st === "closed") {
-      label = "CLOSED";
-      bg = "#fee2e2";
-      fg = "#991b1b";
-    }
-
-    if (badge) {
-      badge.textContent = label;
-      badge.style.background = bg;
-      badge.style.color = fg;
-    }
-    if (pillEl) {
-      pillEl.textContent = "Office: " + label;
-      pillEl.style.background = bg;
-      pillEl.style.color = fg;
-    }
-    if (noteEl) {
-      noteEl.textContent = note || (
-        st === "open"
-          ? "The barangay office is open and accepting indigency requests."
-          : st === "limited"
-          ? "The barangay office is operating with limited capacity or on field duty."
-          : "The barangay office is currently closed."
-      );
-    }
-    if (metaEl) {
-      metaEl.textContent = updatedAt
-        ? "Last updated: " + updatedAt + (updatedBy ? " by " + updatedBy : "")
-        : "";
-    }
-    if (warnEl) {
-      warnEl.style.display = (st === "open") ? "none" : "block";
-    }
-  }
-
-  async function fetchOfficeStatus() {
-    try {
-      const res = await fetch("api/office-status.php?_=" + Date.now(), { cache: "no-store" });
-      if (!res.ok) throw new Error("Network response not ok");
-      const data = await res.json();
-      renderOfficeStatus(data);
-    } catch (err) {
-      renderOfficeStatus({
-        status: "open",
-        note: "Live status temporarily unreachable. You may still proceed to submit your request.",
-      });
-    }
-  }
-
-  if (goBtn) goBtn.addEventListener("click", () => { fetchOfficeStatus(); showFormView(); });
-  if (backBtn) backBtn.addEventListener("click", () => { fetchOfficeStatus(); showFrontView(); });
-  if (refreshBtn) refreshBtn.addEventListener("click", fetchOfficeStatus);
-
-  fetchOfficeStatus();
-  setInterval(fetchOfficeStatus, 30000);
-})();
-</script>
-
-
-    <section id="result" class="stub-card" hidden>
-      <h2>Claim Stub</h2>
-      <p id="code"></p>
-      <p id="name"></p>
-      <p id="info"></p>
-      <div id="qr"></div>
-      <p class="note">Save or screenshot this stub. Show the QR code or request number at the barangay hall.</p>
-      <div class="actions-row" style="justify-content:center;">
-        <button type="button" id="copy" class="btn-secondary">Copy code</button>
-        <button type="button" id="print" class="btn-secondary">Print</button>
-        <button type="button" id="again">New request</button>
+    <section class="card hero">
+      <span class="card-label">Welcome</span>
+      <h1>Certificate of Indigency Request</h1>
+      <p>Submit your indigency request online in a few quick steps and receive a reference number for barangay verification and processing.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#request-form">Start a Request</a>
+        <a class="btn btn-secondary" href="#from-creators">About This Portal</a>
       </div>
     </section>
 
-    <footer class="page-footer">
-      <a href="staff/login.php">Staff Portal</a>
-    </footer>
+    <section class="card" aria-label="Office Availability">
+      <div class="status-header">
+        <div class="status-title-group">
+          <span class="card-label">Office Status</span>
+          <span id="status-pill" class="pill pill-open">Open</span>
+        </div>
+        <button type="button" id="refresh-status-btn" class="refresh-btn">Refresh</button>
+      </div>
+      <p id="status-note" class="status-note">Checking current barangay office availability...</p>
+      <div id="status-banner" class="banner" role="status"></div>
+    </section>
+
+    <section class="card" aria-label="How It Works">
+      <span class="card-label">Simple Process</span>
+      <div class="steps">
+        <div class="step-item">
+          <div class="step-num">STEP 01</div>
+          <div class="step-title">Enter Details</div>
+          <p class="step-desc">Provide your name, address, and reason for requesting the certificate.</p>
+        </div>
+        <div class="step-item">
+          <div class="step-num">STEP 02</div>
+          <div class="step-title">Get Reference No.</div>
+          <p class="step-desc">Receive an instant tracking code once your submission is recorded.</p>
+        </div>
+        <div class="step-item">
+          <div class="step-num">STEP 03</div>
+          <div class="step-title">Barangay Review</div>
+          <p class="step-desc">Staff review and prepare your certificate according to office hours.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="request-form" class="card" aria-labelledby="form-heading">
+      <h2 id="form-heading" class="section-heading">Request Form</h2>
+      <p class="section-sub">Fields marked with an asterisk (*) are required.</p>
+      <div id="form-feedback" class="alert" role="alert"></div>
+
+      <form id="indigency-form" action="api/submit-request.php" method="POST" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="first">First Name *</label>
+            <input type="text" id="first" name="first" maxlength="100" required autocomplete="given-name" />
+          </div>
+          <div class="field">
+            <label for="middle">Middle Name</label>
+            <input type="text" id="middle" name="middle" maxlength="100" autocomplete="additional-name" />
+          </div>
+          <div class="field">
+            <label for="last">Last Name *</label>
+            <input type="text" id="last" name="last" maxlength="100" required autocomplete="family-name" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="address">Purok / Street Address *</label>
+          <input type="text" id="address" name="address" maxlength="255" required autocomplete="street-address" />
+          <span class="hint">Include purok, street name, or nearby landmark.</span>
+        </div>
+
+        <div class="field">
+          <label for="purpose">Purpose *</label>
+          <select id="purpose" name="purpose" required>
+            <option value="" selected disabled>Select a purpose</option>
+            <option value="Medical assistance">Medical assistance</option>
+            <option value="Burial assistance">Burial assistance</option>
+            <option value="School / scholarship">School / scholarship</option>
+            <option value="Legal assistance">Legal assistance</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="details">Additional Details (Optional)</label>
+          <textarea id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief context if needed..."></textarea>
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%;">Submit Request</button>
+      </form>
+    </section>
+
+    <section id="from-creators" class="card creators-card" aria-labelledby="creators-heading">
+      <span class="card-label">From the Creators</span>
+      <h2 id="creators-heading" class="section-heading" style="margin-top: 6px;">Built for Everyday Access</h2>
+      <p>This portal was created to make requesting a Certificate of Indigency clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</p>
+      <p>We designed it with a clean, straightforward layout so residents can focus on what they need without extra steps or clutter. Thank you for using the service.</p>
+    </section>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
-    const $ = id => document.getElementById(id);
+    (function () {
+      const pillEl = document.getElementById("status-pill");
+      const noteEl = document.getElementById("status-note");
+      const bannerEl = document.getElementById("status-banner");
+      const refreshBtn = document.getElementById("refresh-status-btn");
+      const formEl = document.getElementById("indigency-form");
+      const submitBtn = document.getElementById("submit-btn");
+      const feedbackEl = document.getElementById("form-feedback");
 
-    const showError = message => {
-      $("error").textContent = message;
-      $("error").hidden = false;
-      $("error").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    };
-
-    const trimFields = () => {
-      ["first", "middle", "last", "address", "details"].forEach(id => {
-        $(id).value = $(id).value.trim();
-      });
-    };
-
-    const showResult = data => {
-      $("error").hidden = true;
-      $("code").textContent = data.request_number;
-      $("name").textContent = [$("first").value, $("middle").value, $("last").value].filter(Boolean).join(" ");
-      $("info").textContent = [$("purpose").value, $("details").value, $("address").value].filter(Boolean).join(", ");
-      $("copy").textContent = "Copy code";
-      $("qr").innerHTML = "";
-      if (window.QRCode) {
-        new QRCode($("qr"), { text: data.request_number, width: 176, height: 176 });
-      }
-      $("form").hidden = true;
-      $("result").hidden = false;
-    };
-
-    $("form").onsubmit = async event => {
-      event.preventDefault();
-      trimFields();
-
-      if (!$("first").value || !$("middle").value || !$("last").value || !$("address").value || !$("purpose").value) {
-        showError("Please fill out all required fields.");
-        return;
-      }
-
-      $("submit").disabled = true;
-      $("error").hidden = true;
-
-      try {
-        const res = await fetch("api/submit-request.php", { method: "POST", body: new FormData($("form")) });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || "Could not submit your request.");
+      function applyStatusUI(state, noteText) {
+        const normalized = String(state || "open").toLowerCase();
+        pillEl.className = "pill";
+        bannerEl.className = "banner";
+        bannerEl.textContent = "";
+        if (normalized === "closed") {
+          pillEl.classList.add("pill-closed");
+          pillEl.textContent = "Closed";
+          noteEl.textContent = noteText || "The barangay office is currently closed for new requests.";
+          bannerEl.classList.add("banner-closed");
+          bannerEl.textContent = "Office is currently closed. Submissions may be reviewed on the next operating day.";
+        } else if (normalized === "limited") {
+          pillEl.classList.add("pill-limited");
+          pillEl.textContent = "Limited";
+          noteEl.textContent = noteText || "The office is operating with limited capacity.";
+          bannerEl.classList.add("banner-limited");
+          bannerEl.textContent = "Limited processing capacity today. Your request can still be submitted.";
+        } else {
+          pillEl.classList.add("pill-open");
+          pillEl.textContent = "Open";
+          noteEl.textContent = noteText || "The office is currently accepting indigency requests.";
         }
-        showResult(data);
-      } catch (err) {
-        showError(err.message || "Could not submit your request.");
-        $("submit").disabled = false;
       }
-    };
 
-    $("copy").onclick = async () => {
-      const code = $("code").textContent.trim();
-      if (!code) return;
-      try {
-        await navigator.clipboard.writeText(code);
-        $("copy").textContent = "Copied";
-      } catch (_) {
-        $("copy").textContent = code;
+      async function loadOfficeStatus() {
+        refreshBtn.disabled = true;
+        try {
+          const res = await fetch("api/office-status.php?_=" + Date.now(), { cache: "no-store" });
+          if (!res.ok) throw new Error("Status fetch failed");
+          const data = await res.json();
+          if (data && data.ok) {
+            applyStatusUI(data.status, data.note);
+          } else {
+            applyStatusUI("open", "Office availability is ready for submissions.");
+          }
+        } catch (_err) {
+          applyStatusUI("open", "Office availability is ready for submissions.");
+        } finally {
+          refreshBtn.disabled = false;
+        }
       }
-    };
 
-    $("print").onclick = () => window.print();
+      refreshBtn.addEventListener("click", loadOfficeStatus);
+      loadOfficeStatus();
 
-    $("again").onclick = () => {
-      $("form").reset();
-      $("submit").disabled = false;
-      $("result").hidden = true;
-      $("form").hidden = false;
-    };
+      formEl.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        feedbackEl.className = "alert";
+        feedbackEl.innerHTML = "";
+        const fd = new FormData(formEl);
+        const first = String(fd.get("first") || "").trim();
+        const last = String(fd.get("last") || "").trim();
+        const address = String(fd.get("address") || "").trim();
+        const purpose = String(fd.get("purpose") || "").trim();
+        if (!first || !last || !address || !purpose) {
+          feedbackEl.className = "alert alert-error";
+          feedbackEl.textContent = "Please fill out your first name, last name, address, and purpose.";
+          return;
+        }
+        submitBtn.disabled = true;
+        const originalLabel = submitBtn.textContent;
+        submitBtn.textContent = "Submitting...";
+        try {
+          const res = await fetch(formEl.action, { method: "POST", body: fd });
+          const data = await res.json().catch(() => null);
+          if (res.ok && data && data.success) {
+            feedbackEl.className = "alert alert-success";
+            const refHtml = data.request_number
+              ? `<div class="ref-code">Reference #: ${String(data.request_number).replace(/[<>&"]/g, "")}</div>`
+              : "";
+            feedbackEl.innerHTML = `<strong>${String(data.message || "Request submitted.").replace(/[<>&"]/g, "")}</strong>${refHtml}`;
+            const _ref = data.request_number ? String(data.request_number).replace(/[<>&"]/g, "") : "";
+            if (_ref && typeof window.QRCode === "function") {
+              const qrBox = document.createElement("div");
+              qrBox.className = "qr-box";
+              feedbackEl.appendChild(qrBox);
+              new window.QRCode(qrBox, { text: _ref, width: 156, height: 156 });
+              const cap = document.createElement("span");
+              cap.className = "qr-caption";
+              cap.textContent = "Scan or save for reference";
+              qrBox.appendChild(cap);
+            }
+            formEl.reset();
+          } else {
+            feedbackEl.className = "alert alert-error";
+            feedbackEl.textContent = (data && data.error) ? data.error : "Could not submit your request. Please try again.";
+          }
+        } catch (_err) {
+          feedbackEl.className = "alert alert-error";
+          feedbackEl.textContent = "Connection was interrupted while submitting. Please try again.";
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalLabel;
+        }
+      });
+    })();
   </script>
 </body>
 </html>

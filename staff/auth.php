@@ -290,3 +290,26 @@ function page_bottom(): void {
 </body>
 </html>';
 }
+
+
+function get_office_status(PDO $pdo): array {
+    $stmt = $pdo->query("SELECT status, note, updated_by, updated_at FROM office_status ORDER BY id DESC LIMIT 1");
+    $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+    return $row ?: ["status" => "open", "note" => "", "updated_by" => "", "updated_at" => ""];
+}
+
+function set_office_status(PDO $pdo, string $status, string $note, string $actor): void {
+    $status = strtolower(trim($status));
+    if (!preg_match('/^[a-z_]{1,20}$/', $status)) {
+        $status = "open";
+    }
+    $note = mb_substr(trim($note), 0, 255);
+    $id = $pdo->query("SELECT id FROM office_status ORDER BY id DESC LIMIT 1")->fetchColumn();
+    if ($id) {
+        $stmt = $pdo->prepare("UPDATE office_status SET status = ?, note = ?, updated_by = ? WHERE id = ?");
+        $stmt->execute([$status, $note, $actor, $id]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO office_status (status, note, updated_by) VALUES (?, ?, ?)");
+        $stmt->execute([$status, $note, $actor]);
+    }
+}

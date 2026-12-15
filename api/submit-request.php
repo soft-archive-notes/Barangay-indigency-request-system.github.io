@@ -89,8 +89,16 @@ try {
     // Generate database-based reference number
     $id = $pdo->lastInsertId();
 
-    $reference = "IND-" . date("Ymd") . "-" .
-        str_pad($id, 6, "0", STR_PAD_LEFT);
+    $chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+$checkStmt = $pdo->prepare("SELECT COUNT(*) FROM requests WHERE request_number = ? AND id != ?");
+do {
+    $randCode = "";
+    for ($i = 0; $i < 6; $i++) {
+        $randCode .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    $reference = "IND-" . date("Ymd") . "-" . $randCode;
+    $checkStmt->execute([$reference, $id]);
+} while ((int)$checkStmt->fetchColumn() > 0);
 
     // Update the request
     $update = $pdo->prepare(
