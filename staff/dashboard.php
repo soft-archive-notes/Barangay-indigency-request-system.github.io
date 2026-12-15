@@ -1,13 +1,11 @@
 <?php
 require __DIR__ . "/auth.php";
 
-// Only logged-in staff can see this page
 if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
 }
 
-// The request number that was scanned or typed
 $ref = strtoupper(trim((string) ($_POST["ref"] ?? $_GET["ref"] ?? "")));
 $error = "";
 
@@ -26,7 +24,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (isset($statuses[$action])) {
         try {
-            // Only a pending request can be changed
             $stmt = $pdo->prepare(
                 "UPDATE requests SET status = ? WHERE id = ? AND status = 'pending'"
             );
@@ -54,12 +51,26 @@ $token = h(csrf_token());
 
 page_top($ref === "" ? "Requests" : "Request");
 
-echo "<style>
-  .actions { display:flex; gap:8px; margin-top:8px; }
-  .reject { background:var(--bad); border-color:var(--bad); }
-  .link { display:block; margin:8px 0 14px; padding:12px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); font-weight:600; text-align:center; text-decoration:none; }
-  #reader { margin:10px 0; }
-</style>";
+echo '<style>
+  .actions { display:flex; gap:10px; margin-top:12px; }
+  .actions button { margin-top:0; }
+  .reject { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .btn-scan { background:var(--surface-soft); color:var(--accent); border:1.5px solid var(--accent); box-shadow:none; margin-top:0; }
+  .btn-scan:hover { background:var(--accent); color:var(--on); filter:none; }
+  .btn-logout { background:transparent; color:var(--muted); border:1px solid var(--line); box-shadow:none; margin-top:20px; }
+  .btn-logout:hover { border-color:var(--bad); color:var(--bad); background:var(--bad-bg); filter:none; }
+  .divider { border:0; border-top:1px solid var(--line-soft); margin:16px 0; }
+  .req-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+  .req-num { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.95rem; color:var(--accent); }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; }
+  .badge-pending { background:rgba(198,138,18,0.14); color:var(--gold); border:1px solid rgba(198,138,18,0.35); }
+  .badge-approved { background:rgba(22,163,74,0.14); color:#15803d; border:1px solid rgba(22,163,74,0.35); }
+  .badge-rejected { background:var(--bad-bg); color:var(--bad); border:1px solid var(--bad-line); }
+  .req-name { font-weight:700; font-size:1rem; margin-bottom:2px; }
+  .req-meta { font-size:0.86rem; color:var(--muted); line-height:1.45; }
+  .empty { text-align:center; color:var(--muted); padding:16px 0; }
+  #reader { margin:10px 0; border-radius:12px; overflow:hidden; }
+</style>';
 
 if ($error !== "") {
     echo '<p class="error">' . h($error) . '</p>';
@@ -70,32 +81,35 @@ if ($ref === "" && ($_SESSION["role"] ?? "") === "admin") {
 }
 
 if ($ref === "") {
-    echo '<button type="button" id="scan">Scan QR code</button>
+    echo '<button type="button" id="scan" class="btn-scan">Scan QR code</button>
     <div id="reader"></div>
     <form method="get">
         <label>Or type the request number <input name="ref" placeholder="IND-20261213-000001" required></label>
         <button>Find request</button>
-    </form><br>';
+    </form>
+    <hr class="divider">';
 } else {
     echo '<a class="link" href="dashboard.php">Back to all requests</a>';
 }
 
 if (!$requests) {
-    echo $ref === "" ? "<p>No requests yet.</p>" : "<p>No request has that number.</p>";
+    echo $ref === "" ? '<p class="empty">No requests yet.</p>' : '<p class="empty">No request has that number.</p>';
 }
 
 foreach ($requests as $r) {
     $name = implode(" ", array_filter([$r["first_name"], $r["middle_name"], $r["last_name"]]));
     $status = $r["status"] ?? "";
+    $badgeClass = in_array($status, ["pending", "approved", "rejected"], true) ? "badge-" . $status : "badge-pending";
+    $purposeLine = trim($r["purpose"] . ($r["details"] !== "" ? " — " . $r["details"] : ""));
 
-    echo "<article>
-        <strong>" . h($r["request_number"]) . "</strong><br>
-        " . h($name) . "<br>
-        " . h($r["address"]) . "<br>
-        Purpose: " . h($r["purpose"]) . " " . h($r["details"]) . "<br>
-        Status: " . h($status);
+    echo '<article>
+        <div class="req-head">
+            <strong class="req-num">' . h($r["request_number"]) . '</strong>
+            <span class="badge ' . $badgeClass . '">' . h($status) . '</span>
+        </div>
+        <div class="req-name">' . h($name) . '</div>
+        <div class="req-meta">' . h($r["address"]) . '<br>Purpose: ' . h($purposeLine) . '</div>';
 
-    // Approve and Reject appear only after scanning or searching
     if ($ref !== "" && $status === "pending") {
         echo '<form method="post" class="actions">
             <input type="hidden" name="token" value="' . $token . '">
@@ -110,12 +124,12 @@ foreach ($requests as $r) {
         echo '<a class="link" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
     }
 
-    echo "</article>";
+    echo '</article>';
 }
 
 echo '<form method="post">
 <input type="hidden" name="token" value="' . $token . '">
-<button name="action" value="logout">Log out (' . h($_SESSION["username"]) . ')</button></form>';
+<button name="action" value="logout" class="btn-logout">Log out (' . h($_SESSION["username"]) . ')</button></form>';
 
 if ($ref === "") {
 ?>
