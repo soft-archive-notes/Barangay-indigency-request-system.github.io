@@ -28,11 +28,93 @@ $sk        = "HON. SAMPLE SK CHAIRMAN";
 $secretary = "SAMPLE SECRETARY";
 $treasurer = "SAMPLE TREASURER";
 
+$titles = [
+    "indigency"  => "CERTIFICATE OF INDIGENCY",
+    "clearance"  => "BARANGAY CLEARANCE",
+    "residency"  => "CERTIFICATE OF RESIDENCY",
+    "business"   => "BARANGAY BUSINESS CLEARANCE",
+    "good_moral" => "CERTIFICATE OF GOOD MORAL CHARACTER",
+    "jobseeker"  => "FIRST-TIME JOBSEEKER CERTIFICATION",
+    "cedula"     => "CERTIFICATION FOR CEDULA",
+];
+$type = $r["document_type"] ?? "indigency";
+if (!isset($titles[$type])) { $type = "indigency"; }
+$title = $titles[$type];
+
 $name = mb_strtoupper(implode(" ", array_filter(
     [$r["first_name"], $r["middle_name"], $r["last_name"]]
 )), "UTF-8");
 $address = $r["address"];
-$purpose = ($r["purpose"] === "Other" && $r["details"] !== "") ? $r["details"] : $r["purpose"];
+$details = trim((string) ($r["details"] ?? ""));
+$purpose = ($r["purpose"] === "Other" && $details !== "" && $type !== "business") ? $details : $r["purpose"];
+
+// Wording that depends on sex. Old requests with no sex saved keep "male/female" and "him/her"
+$sex = $r["sex"] ?? "";
+if ($sex === "Male")        { $sexWord = "male";   $him = "him"; }
+elseif ($sex === "Female")  { $sexWord = "female"; $him = "her"; }
+else                        { $sexWord = "male/female"; $him = "him/her"; }
+
+// Age and birthdate (old requests have none, so they keep "of legal age")
+$ageText = "of legal age";
+if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
+    $bd = new DateTime($r["birthdate"]);
+    $age = $bd->diff(new DateTime("today"))->y;
+    if (in_array($type, ["clearance", "good_moral", "jobseeker", "cedula"], true)) {
+        $ageText = "$age years old, born on " . $bd->format("F j, Y");
+    } else {
+        $ageText = "of legal age ($age years old)";
+    }
+}
+
+function blank($v) { return '<span class="blank">' . h($v) . '</span>'; }
+
+$who   = "This is to certify that " . blank($name) . ", $ageText, $sexWord, Filipino Citizen";
+$where = blank($address) . ", Barangay Estefania, Bacolod City";
+$forP  = blank($purpose);
+$issued = 'Issued this ' . blank(date("jS")) . ' day of ' . blank(date("F")) . ', ' . date("Y")
+        . ' at Barangay Estefania, Bacolod City, Philippines.';
+
+$paras = [];
+$attest = false;
+$jobseekerSign = false;
+
+switch ($type) {
+    case "clearance":
+        $paras[] = "$who is a bona fide resident of $where.";
+        $paras[] = "This is to further certify that the above-named person has no derogatory record on file in this Barangay as of the date of this issuance.";
+        $paras[] = "This clearance is being issued upon the request of the above-named person for $forP and for whatever legal purpose this may serve $him best.";
+        break;
+    case "residency":
+        $paras[] = "$who is a bona fide resident of $where.";
+        $paras[] = "This certification is being issued upon the request of the above-named person as proof of residency, for $forP and for whatever legal purpose this may serve $him best.";
+        break;
+    case "business":
+        $paras[] = "$who is the owner/operator of " . blank($details) . ", located at $where.";
+        $paras[] = "This is to further certify that the said business has no objection from this Barangay and is cleared to operate within its jurisdiction, subject to existing laws and ordinances.";
+        $paras[] = "This clearance is being issued upon the request of the above-named person for $forP and for whatever legal purpose it may serve.";
+        break;
+    case "good_moral":
+        $paras[] = "$who is a bona fide resident of $where.";
+        $paras[] = "This is to further certify that the above-named person is of good moral character and has no derogatory record on file in this Barangay.";
+        $paras[] = "This certification is being issued upon the request of the above-named person for $forP and for whatever legal purpose this may serve $him best.";
+        break;
+    case "jobseeker":
+        $paras[] = "$who is a bona fide resident of $where.";
+        $paras[] = "This is to certify that the above-named person is a first-time jobseeker and qualified to avail of the benefits under Republic Act No. 11261, otherwise known as the First Time Jobseekers Assistance Act of 2019.";
+        $paras[] = "This certification is valid for one (1) year from the date of issuance and is being issued upon the request of the above-named person for $forP.";
+        $jobseekerSign = true;
+        break;
+    case "cedula":
+        $paras[] = "$who is a bona fide resident of $where.";
+        $paras[] = "This certification is being issued upon the request of the above-named person to support the issuance of a Community Tax Certificate (Cedula), for $forP and for whatever legal purpose this may serve $him best.";
+        break;
+    default: // indigency
+        $paras[] = "$who is a bona fide resident of $where.";
+        $paras[] = "This is to further certify that the above-named person per confirmation of the undersigned Purok/HOA President is an indigent.";
+        $paras[] = "This certification is being issued upon the request of the above-named person for $forP and for whatever legal purpose this may serve $him best.";
+        $attest = true;
+}
+$paras[] = $issued;
 
 // Shows a logo if the image file is in this folder, or an empty circle if not
 function logo($file, $label) {
@@ -65,6 +147,7 @@ function logo($file, $label) {
   aside p { margin: 0 0 9px; }
   section { flex: 1; padding: 12px 0 0 .22in; font-size: 16px; line-height: 1.6; }
   h1 { text-align: center; font-size: 27px; margin: 0 0 6px; }
+  h1.long { font-size: 21px; }
   .for { border: 1px solid #000; border-radius: 8px; padding: 4px 10px; text-align: center; font-weight: bold; text-transform: uppercase; }
   .text { text-indent: .5in; text-align: justify; }
   .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
@@ -104,22 +187,25 @@ function logo($file, $label) {
     </aside>
 
     <section>
-      <h1>CERTIFICATE OF INDIGENCY</h1>
+      <h1<?= strlen($title) > 26 ? ' class="long"' : '' ?>><?= h($title) ?></h1>
       <div class="for">*For &nbsp; <?= h($purpose) ?></div>
       <p><b><i>TO WHOM IT MAY CONCERN:</i></b></p>
-      <p class="text">This is to certify that <span class="blank"><?= h($name) ?></span>,
-        of legal age, male/female, Filipino Citizen is a bona fide resident of
-        <span class="blank"><?= h($address) ?></span>, Barangay Estefania, Bacolod City.</p>
-      <p class="text">This is to further certify that the above-named person per confirmation of the
-        undersigned Purok/HOA President is an indigent.</p>
-      <p class="text">This certification is being issued upon the request of the above-named person for
-        <span class="blank"><?= h($purpose) ?></span> and for whatever legal purpose this may serve him/her best.</p>
-      <p class="text">Issued this <span class="blank"><?= date("jS") ?></span> day of
-        <span class="blank"><?= date("F") ?></span>, <?= date("Y") ?> at Barangay Estefania, Bacolod City, Philippines.</p>
+      <?php foreach ($paras as $p): ?>
+      <p class="text"><?= $p ?></p>
+      <?php endforeach; ?>
+
+      <?php if ($attest): ?>
       <p>I am attesting to the fact that I have<br>personally confirmed the indigency<br>status of the above named resident<br>
-        of <span class="blank"><?= h($address) ?></span><br>this Barangay.</p>
+        of <?= blank($address) ?><br>this Barangay.</p>
       <div class="sign">Purok President / HOA President / Monitoring<br><small>Name &amp; Signature</small></div>
       <p>Date: ______________________</p>
+      <?php endif; ?>
+
+      <?php if ($jobseekerSign): ?>
+      <p>Signed in the presence of:</p>
+      <div class="sign">Signature over printed name of First-Time Jobseeker</div>
+      <?php endif; ?>
+
       <div class="captain"><b><u><?= h($captain) ?></u></b><br>Punong Barangay</div>
     </section>
   </div>
