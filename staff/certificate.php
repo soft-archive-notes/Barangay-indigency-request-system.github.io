@@ -1,6 +1,10 @@
 <?php
 require __DIR__ . "/auth.php";
 
+if (function_exists("enforce_session_timeout")) {
+    enforce_session_timeout();
+}
+
 if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;

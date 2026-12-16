@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . "/auth.php";
+require_once __DIR__ . "/../config/ratelimit.php";
 
 if (isset($_SESSION["staff_id"])) {
     header("Location: dashboard.php");
@@ -10,6 +11,9 @@ $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     check_token();
+    $rlUser = strtolower(trim((string) ($_POST["username"] ?? "")));
+    $blocked = rl_too_many($pdo, "login_user", $rlUser, 5, 900)
+        || rl_too_many($pdo, "login_ip", rl_ip(), 20, 900);
     $username = trim($_POST["username"] ?? "");
     $password = $_POST["password"] ?? "";
 
@@ -17,8 +21,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $stmt->execute([$username]);
     $user = $stmt->fetch();
 
-    if ($user && password_verify($password, $user["password_hash"])) {
+    if (!$blocked && $user && password_verify($password, $user["password_hash"])) {
         session_regenerate_id(true);
+        rl_clear($pdo, "login_user", $rlUser);
         $_SESSION["staff_id"] = $user["id"];
         $_SESSION["username"] = $user["username"];
         $_SESSION["role"] = $user["role"];
@@ -27,7 +32,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
-    $error = "Wrong username or password.";
+    if ($blocked) {
+        $error = "Too many attempts. Try again in 15 minutes.";
+    } else {
+        rl_hit($pdo, "login_user", $rlUser);
+        rl_hit($pdo, "login_ip", rl_ip());
+        $error = "Wrong username or password.";
+    }
 }
 
 page_top("Staff Login");

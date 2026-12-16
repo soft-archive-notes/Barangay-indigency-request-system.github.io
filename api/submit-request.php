@@ -6,6 +6,19 @@ header("Content-Type: application/json; charset=UTF-8");
 date_default_timezone_set("Asia/Manila");
 
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/ratelimit.php";
+
+// Slow down spam: at most 8 requests per visitor and 60 in total every 10 minutes
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $rlIp = rl_ip();
+    if (rl_too_many($pdo, "submit_ip", $rlIp, 8, 600) || rl_too_many($pdo, "submit_all", "all", 60, 600)) {
+        http_response_code(429);
+        echo json_encode(["error" => "Too many requests. Please wait a few minutes and try again."]);
+        exit;
+    }
+    rl_hit($pdo, "submit_ip", $rlIp);
+    rl_hit($pdo, "submit_all", "all");
+}
 
 // Accept POST requests only
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {

@@ -4,6 +4,15 @@ require __DIR__ . "/auth.php";
 enforce_session_timeout();
 date_default_timezone_set("Asia/Manila");
 
+// Security: only logged-in staff reach anything below, including POST actions
+if (function_exists("enforce_session_timeout")) {
+    enforce_session_timeout();
+}
+if (!isset($_SESSION["staff_id"])) {
+    header("Location: login.php");
+    exit;
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "update_office_status") {
     check_token();
     $new_status = (string) ($_POST["office_status"] ?? "open");
