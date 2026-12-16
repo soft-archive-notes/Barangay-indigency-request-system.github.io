@@ -323,6 +323,13 @@
       typeEl.addEventListener("change", updateType);
       updateType();
 
+      // error-notify: scroll to any error message and vibrate (Android Chrome)
+      new MutationObserver(() => {
+        if (!feedbackEl.classList.contains("alert-error")) return;
+        feedbackEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (_e) {}
+      }).observe(feedbackEl, { attributes: true, attributeFilter: ["class"] });
+
       refreshBtn.addEventListener("click", loadOfficeStatus);
       loadOfficeStatus();
 
