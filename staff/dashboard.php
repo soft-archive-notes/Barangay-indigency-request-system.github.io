@@ -2,6 +2,7 @@
 require __DIR__ . "/auth.php";
 
 enforce_session_timeout();
+date_default_timezone_set("Asia/Manila");
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "update_office_status") {
     check_token();
@@ -27,6 +28,31 @@ $ref = strtoupper(trim((string) ($_POST["ref"] ?? $_GET["ref"] ?? "")));
 $statusFilter = strtolower(trim((string) ($_GET["status"] ?? "all")));
 if (!in_array($statusFilter, ["all", "pending", "approved", "rejected"], true)) {
     $statusFilter = "all";
+}
+// Document types (keep in step with index.html and api/submit-request.php)
+$docLabels = [
+    "indigency"  => "Certificate of Indigency",
+    "clearance"  => "Barangay Clearance",
+    "residency"  => "Certificate of Residency",
+    "business"   => "Business Clearance",
+    "good_moral" => "Good Moral Character",
+    "jobseeker"  => "First-Time Jobseeker",
+    "cedula"     => "Cedula Certification",
+];
+$docShort = [
+    "all" => "All types", "indigency" => "Indigency", "clearance" => "Clearance",
+    "residency" => "Residency", "business" => "Business", "good_moral" => "Good Moral",
+    "jobseeker" => "Jobseeker", "cedula" => "Cedula",
+];
+$typeFilter = strtolower(trim((string) ($_GET["type"] ?? "all")));
+if ($typeFilter !== "all" && !isset($docLabels[$typeFilter])) {
+    $typeFilter = "all";
+}
+function dash_url(string $status, string $type): string {
+    $q = [];
+    if ($status !== "all") { $q[] = "status=" . rawurlencode($status); }
+    if ($type !== "all") { $q[] = "type=" . rawurlencode($type); }
+    return "dashboard.php" . ($q ? "?" . implode("&", $q) : "");
 }
 $error = "";
 
@@ -69,12 +95,15 @@ if ($ref !== "") {
     $stmt = $pdo->prepare("SELECT * FROM requests WHERE request_number = ?");
     $stmt->execute([$ref]);
     $requests = $stmt->fetchAll();
-} elseif ($statusFilter !== "all") {
-    $stmt = $pdo->prepare("SELECT * FROM requests WHERE status = ? ORDER BY id DESC LIMIT 50");
-    $stmt->execute([$statusFilter]);
-    $requests = $stmt->fetchAll();
 } else {
-    $requests = $pdo->query("SELECT * FROM requests ORDER BY id DESC LIMIT 50")->fetchAll();
+    $where = [];
+    $params = [];
+    if ($statusFilter !== "all") { $where[] = "status = ?"; $params[] = $statusFilter; }
+    if ($typeFilter !== "all") { $where[] = "document_type = ?"; $params[] = $typeFilter; }
+    $sql = "SELECT * FROM requests" . ($where ? " WHERE " . implode(" AND ", $where) : "") . " ORDER BY id DESC LIMIT 50";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $requests = $stmt->fetchAll();
 }
 
 $token = h(csrf_token());
@@ -204,6 +233,7 @@ echo '<style>
   .badge-pending { background: rgba(198,138,18,0.14); color: var(--gold); border: 1px solid rgba(198,138,18,0.35); }
   .badge-approved { background: rgba(22,163,74,0.14); color: #15803d; border: 1px solid rgba(22,163,74,0.35); }
   .badge-rejected { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-line); }
+  .req-doc { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
   .req-name { font-weight: 700; font-size: 1rem; margin-bottom: 3px; overflow-wrap: anywhere; }
   .req-meta { font-size: 0.86rem; color: var(--label); line-height: 1.45; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 10px; margin-top: 14px; }
@@ -266,12 +296,19 @@ if ($ref === "") {
     echo '<div class="filter-pills">';
     foreach (["all" => "All", "pending" => "Pending", "approved" => "Approved", "rejected" => "Rejected"] as $key => $label) {
         $activeClass = $statusFilter === $key ? "filter-pill active" : "filter-pill";
-        $href = $key === "all" ? "dashboard.php" : "dashboard.php?status=" . $key;
+        $href = dash_url($key, $typeFilter);
         echo '<a class="' . $activeClass . '" href="' . $href . '">' . h($label) . '</a>';
     }
     echo '</div>';
     if ($role === "admin") {
         echo '<a class="nav-btn" href="admin.php">Staff Accounts &amp; Activity</a>';
+    }
+    echo '</div>';
+
+    echo '<div class="filter-pills" style="margin-bottom:14px;">';
+    foreach ($docShort as $key => $label) {
+        $activeClass = $typeFilter === $key ? "filter-pill active" : "filter-pill";
+        echo '<a class="' . $activeClass . '" href="' . h(dash_url($statusFilter, $key)) . '">' . h($label) . '</a>';
     }
     echo '</div>';
 
@@ -287,7 +324,7 @@ if ($ref === "") {
         <form method="get">
           <label>
             <span class="field-label">Or enter request number</span>
-            <input name="ref" placeholder="IND-20261213-000001" required>
+            <input name="ref" placeholder="IND-20261216-AB12CD" required>
           </label>
           <div class="actions-row">
             <button>Find request</button>
@@ -316,14 +353,24 @@ if (!$requests) {
         $badgeClass = in_array($status, ["pending", "approved", "rejected"], true) ? "badge-" . $status : "badge-pending";
         $details = trim((string) ($r["details"] ?? ""));
         $purposeLine = trim((string) ($r["purpose"] ?? "")) . ($details !== "" ? " — " . $details : "");
+        $docLabel = $docLabels[(string) ($r["document_type"] ?? "indigency")] ?? "Certificate of Indigency";
+        $bits = [];
+        $sexText = trim((string) ($r["sex"] ?? ""));
+        if ($sexText !== "") { $bits[] = $sexText; }
+        if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
+            $bdObj = new DateTime($r["birthdate"]);
+            $bits[] = "Born " . $bdObj->format("M j, Y") . " (" . $bdObj->diff(new DateTime("today"))->y . " yrs)";
+        }
+        $personLine = $bits ? '<br>' . h(implode(" · ", $bits)) : "";
 
         echo '<article class="req-card">
             <div class="req-head">
                 <strong class="req-num">' . h($r["request_number"]) . '</strong>
                 <span class="badge ' . $badgeClass . '">' . h($status) . '</span>
             </div>
+            <div class="req-doc">' . h($docLabel) . '</div>
             <div class="req-name">' . h($name) . '</div>
-            <div class="req-meta">' . h($r["address"]) . '<br>Purpose: ' . h($purposeLine) . '</div>';
+            <div class="req-meta">' . h($r["address"]) . $personLine . '<br>Purpose: ' . h($purposeLine) . '</div>';
 
         if ($ref !== "" && $status === "pending") {
             echo '<form method="post" class="actions">
@@ -384,6 +431,32 @@ if ($ref === "") {
       alert("Could not open the camera. Use https://, allow camera access, or search by request number.");
     });
   };
+</script>
+<script id="new-req">
+(() => {
+  let known = null, active = Date.now();
+  ["click","keydown","touchstart","scroll"].forEach(t => addEventListener(t, () => active = Date.now(), {passive:true}));
+  async function check() {
+    if (document.hidden || Date.now() - active > 600000) return;
+    try {
+      const res = await fetch(location.href, {cache:"no-store"});
+      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      const refs = doc.body.textContent.match(/IND-[0-9]{8}-[A-Z0-9]{6}/g) || [];
+      if (!known) { known = new Set(refs); return; }
+      if (refs.some(r => !known.has(r)) && !document.getElementById("new-banner")) {
+        const b = document.createElement("button");
+        b.id = "new-banner";
+        b.type = "button";
+        b.textContent = "New request, tap to refresh";
+        b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#156936;color:#fff;font-weight:700";
+        b.onclick = () => location.href = location.pathname + location.search;
+        document.body.appendChild(b);
+      }
+    } catch (e) {}
+  }
+  check();
+  setInterval(check, 30000);
+})();
 </script>
 <?php
 }
