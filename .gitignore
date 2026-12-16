@@ -1,3 +1,5 @@
 config/database.php
 deploy.sh
 *.bak
+*.sql
+*.zip
