@@ -420,7 +420,7 @@ if (!$requests) {
     $gridClass = ($ref === "" && count($requests) > 1) ? "req-grid multi" : "req-grid";
     echo '<div class="' . $gridClass . '">';
     foreach ($requests as $r) {
-        $name = implode(" ", array_filter([$r["first_name"], $r["middle_name"], $r["last_name"]]));
+        $name = implode(" ", array_filter([$r["first_name"], preg_match('/^(n[\/.]?a\.?|none|no middle name|wala|[-.]+)$/i', trim((string) $r["middle_name"])) ? "" : $r["middle_name"], $r["last_name"]]));
         $status = strtolower((string) ($r["status"] ?? "pending"));
         $badgeClass = in_array($status, ["pending", "approved", "rejected"], true) ? "badge-" . $status : "badge-pending";
         $details = trim((string) ($r["details"] ?? ""));

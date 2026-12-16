@@ -46,7 +46,7 @@ if (!isset($titles[$type])) { $type = "indigency"; }
 $title = $titles[$type];
 
 $name = mb_strtoupper(implode(" ", array_filter(
-    [$r["first_name"], $r["middle_name"], $r["last_name"]]
+    [$r["first_name"], preg_match('/^(n[\/.]?a\.?|none|no middle name|wala|[-.]+)$/i', trim((string) $r["middle_name"])) ? "" : $r["middle_name"], $r["last_name"]]
 )), "UTF-8");
 $address = $r["address"];
 $details = trim((string) ($r["details"] ?? ""));

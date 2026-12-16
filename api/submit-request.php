@@ -30,6 +30,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 // Receive form information
 $first = trim($_POST["first"] ?? "");
 $middle = trim($_POST["middle"] ?? "");
+if (preg_match('/^(n[\/.]?a\.?|none|no middle name|wala|[-.]+)$/i', $middle)) { $middle = ""; }
 $last = trim($_POST["last"] ?? "");
 $sex = trim($_POST["sex"] ?? "");
 $birthdate = trim($_POST["birthdate"] ?? "");
