@@ -69,7 +69,7 @@ if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
 function blank($v) { return '<span class="blank">' . h($v) . '</span>'; }
 
 $who   = "This is to certify that " . blank($name) . ", $ageText, $sexWord, Filipino Citizen";
-$where = blank($address) . ", Barangay Estefania, Bacolod City";
+$where = blank($address) . (stripos($address, "Estefania") === false ? ", Barangay Estefania" : "") . ", Bacolod City";
 $forP  = blank($purpose);
 $issued = 'Issued this ' . blank(date("jS")) . ' day of ' . blank(date("F")) . ', ' . date("Y")
         . ' at Barangay Estefania, Bacolod City, Philippines.';
