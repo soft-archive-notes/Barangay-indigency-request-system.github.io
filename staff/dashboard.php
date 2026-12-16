@@ -57,11 +57,37 @@ $typeFilter = strtolower(trim((string) ($_GET["type"] ?? "all")));
 if ($typeFilter !== "all" && !isset($docLabels[$typeFilter])) {
     $typeFilter = "all";
 }
-function dash_url(string $status, string $type): string {
+function dash_url(string $status, string $type, int $page = 1): string {
     $q = [];
     if ($status !== "all") { $q[] = "status=" . rawurlencode($status); }
     if ($type !== "all") { $q[] = "type=" . rawurlencode($type); }
+    if ($page > 1) { $q[] = "page=" . $page; }
     return "dashboard.php" . ($q ? "?" . implode("&", $q) : "");
+}
+function dash_pager(int $page, int $totalPages, int $total, string $status, string $type): string {
+    if ($total === 0) { return ""; }
+    $count = $total . " request" . ($total === 1 ? "" : "s");
+    $info = '<div class="pager-info">' . ($totalPages > 1 ? "Page " . $page . " of " . $totalPages . " &middot; " : "") . $count . '</div>';
+    if ($totalPages <= 1) { return '<nav class="pager">' . $info . '</nav>'; }
+    $btn = function (int $n, string $label) use ($status, $type): string {
+        return '<a class="pager-btn" href="' . h(dash_url($status, $type, $n)) . '">' . $label . '</a>';
+    };
+    $out = '<nav class="pager" aria-label="Pages">' . $info . '<div class="pager-row">';
+    $out .= $page > 1 ? $btn($page - 1, "&larr; Prev") : '<span class="pager-btn disabled">&larr; Prev</span>';
+    $nums = [1, $totalPages];
+    for ($i = $page - 2; $i <= $page + 2; $i++) {
+        if ($i >= 1 && $i <= $totalPages) { $nums[] = $i; }
+    }
+    $nums = array_values(array_unique($nums));
+    sort($nums);
+    $prev = 0;
+    foreach ($nums as $n) {
+        if ($n - $prev > 1) { $out .= '<span class="pager-gap">&hellip;</span>'; }
+        $out .= $n === $page ? '<span class="pager-btn active">' . $n . '</span>' : $btn($n, (string) $n);
+        $prev = $n;
+    }
+    $out .= $page < $totalPages ? $btn($page + 1, "Next &rarr;") : '<span class="pager-btn disabled">Next &rarr;</span>';
+    return $out . '</div></nav>';
 }
 $error = "";
 
@@ -100,6 +126,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
+$perPage = 20;
+$page = max(1, (int) ($_GET["page"] ?? 1));
+$total = 0;
+$totalPages = 1;
 if ($ref !== "") {
     $stmt = $pdo->prepare("SELECT * FROM requests WHERE request_number = ?");
     $stmt->execute([$ref]);
@@ -109,7 +139,14 @@ if ($ref !== "") {
     $params = [];
     if ($statusFilter !== "all") { $where[] = "status = ?"; $params[] = $statusFilter; }
     if ($typeFilter !== "all") { $where[] = "document_type = ?"; $params[] = $typeFilter; }
-    $sql = "SELECT * FROM requests" . ($where ? " WHERE " . implode(" AND ", $where) : "") . " ORDER BY id DESC LIMIT 50";
+    $whereSql = $where ? " WHERE " . implode(" AND ", $where) : "";
+    $cnt = $pdo->prepare("SELECT COUNT(*) FROM requests" . $whereSql);
+    $cnt->execute($params);
+    $total = (int) $cnt->fetchColumn();
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    $page = min($page, $totalPages);
+    $offset = ($page - 1) * $perPage;
+    $sql = "SELECT * FROM requests" . $whereSql . " ORDER BY id DESC LIMIT " . $perPage . " OFFSET " . $offset;
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $requests = $stmt->fetchAll();
@@ -119,6 +156,18 @@ $token = h(csrf_token());
 $role = strtolower((string) ($_SESSION["role"] ?? "staff"));
 
 page_top($ref === "" ? "Requests" : "Request");
+
+$roleBadgeClass = $role === "admin" ? "badge-pending" : "badge-approved";
+echo '<div class="session-bar session-top">
+  <div class="session-meta">
+    <span>Signed in as <strong>' . h($_SESSION["username"]) . '</strong></span>
+    <span class="badge ' . $roleBadgeClass . '">' . h($role) . '</span>
+  </div>
+  <form method="post" style="margin:0;">
+    <input type="hidden" name="token" value="' . $token . '">
+    <button name="action" value="logout" class="btn-logout">Log out</button>
+  </form>
+</div>';
 
 ?>
 <?php
@@ -294,6 +343,18 @@ echo '<style>
   .btn-logout:hover { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
   .empty { text-align: center; color: var(--label); padding: 12px 0; margin: 0; }
   #reader { margin-top: 12px; border-radius: 10px; overflow: hidden; }
+  .session-top { position: sticky; top: 0; z-index: 50; margin-top: 0; margin-bottom: 14px; padding: 6px 10px; flex-wrap: nowrap; gap: 8px; }
+  .session-top .session-meta { font-size: 0.78rem; gap: 6px; min-width: 0; }
+  .session-top .badge { font-size: 0.62rem; padding: 2px 8px; }
+  .session-top .btn-logout { width: auto; min-height: 0; padding: 6px 12px; font-size: 0.8rem; white-space: nowrap; }
+  .pager { margin: 14px 0; text-align: center; }
+  .pager-info { font-size: 0.85rem; color: var(--label); margin-bottom: 8px; }
+  .pager-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .pager-btn { display: inline-block; padding: 8px 12px; min-width: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--label); text-decoration: none; font-weight: 600; font-size: 0.85rem; box-sizing: border-box; }
+  a.pager-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .pager-btn.active { background: var(--accent); color: var(--on); border-color: var(--accent); }
+  .pager-btn.disabled { opacity: 0.4; }
+  .pager-gap { padding: 8px 2px; color: var(--label); }
 </style>';
 
 if ($error !== "") {
@@ -350,6 +411,8 @@ $heading = $ref !== ""
     ? "Matching Request"
     : ($statusFilter === "all" ? "Recent Requests" : ucfirst($statusFilter) . " Requests");
 echo '<h2 class="group-title">' . h($heading) . '</h2>';
+$pagerHtml = $ref === "" ? dash_pager($page, $totalPages, $total, $statusFilter, $typeFilter) : "";
+echo $pagerHtml;
 
 if (!$requests) {
     echo $ref === "" ? '<p class="empty">No matching requests found.</p>' : '<p class="empty">No request has that number.</p>';
@@ -399,19 +462,9 @@ if (!$requests) {
     }
     echo '</div>';
 }
+echo $pagerHtml;
 echo '</section>';
 
-$roleBadgeClass = $role === "admin" ? "badge-pending" : "badge-approved";
-echo '<div class="session-bar">
-  <div class="session-meta">
-    <span>Signed in as <strong>' . h($_SESSION["username"]) . '</strong></span>
-    <span class="badge ' . $roleBadgeClass . '">' . h($role) . '</span>
-  </div>
-  <form method="post" style="margin:0;">
-    <input type="hidden" name="token" value="' . $token . '">
-    <button name="action" value="logout" class="btn-logout">Log out</button>
-  </form>
-</div>';
 
 if ($ref === "") {
 ?>
@@ -447,6 +500,7 @@ if ($ref === "") {
   ["click","keydown","touchstart","scroll"].forEach(t => addEventListener(t, () => active = Date.now(), {passive:true}));
   async function check() {
     if (document.hidden || Date.now() - active > 600000) return;
+    if (Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
     try {
       const res = await fetch(location.href, {cache:"no-store"});
       const doc = new DOMParser().parseFromString(await res.text(), "text/html");
