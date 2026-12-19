@@ -2,6 +2,9 @@
 // Unit checks that do not need a database connection.
 require __DIR__ . "/../config/ratelimit.php";
 require __DIR__ . "/../config/office.php";
+require __DIR__ . "/../config/accounts.php";
+require __DIR__ . "/../config/settings.php";
+require __DIR__ . "/../config/export.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -49,6 +52,55 @@ check("office status open", normalize_office_status("OPEN") === "open");
 check("office status limited", normalize_office_status(" limited ") === "limited");
 check("office status closed", normalize_office_status("closed") === "closed");
 check("office status rejects unknown values", normalize_office_status("maintenance") === "open");
+
+// Password policy and username rules.
+check("password rejects short values", password_policy_error("short123") !== null);
+check("password rejects common values", password_policy_error("password123") !== null);
+check("password rejects username reuse", password_policy_error("sampleuser", "sampleuser") !== null);
+check("password rejects repeated character", password_policy_error("aaaaaaaaaaaa") !== null);
+check("password rejects values over 72 bytes", password_policy_error(str_repeat("aB3", 25)) !== null);
+check("password accepts long passphrase", password_policy_error("blue-carabao-7-sunrise", "admin") === null);
+check("username accepts safe characters", valid_staff_username("staff_01.a-b"));
+check("username rejects spaces and markup", !valid_staff_username("staff one") && !valid_staff_username("<script>"));
+check("username rejects short names", !valid_staff_username("ab"));
+
+// Settings validation (pure, no database needed).
+$settingsInput = [
+    "barangay_name" => "Barangay Estefania",
+    "city" => "Bacolod City",
+    "address_line" => "Barangay Estefania, Bacolod City 6100, Philippines",
+    "contact_numbers" => "034 - 433 - 5108",
+    "motto" => "ASENSO ESTEFANIA!",
+    "captain_name" => "HON. JUAN DELA CRUZ",
+    "sk_chair_name" => "HON. SAMPLE SK CHAIRMAN",
+    "secretary_name" => "SAMPLE SECRETARY",
+    "treasurer_name" => "SAMPLE TREASURER",
+    "council_members" => "Member One\n\nMember Two\n",
+    "watermark_enabled" => "1",
+];
+[$cleanSettings, $settingsErrors] = settings_validate_input($settingsInput);
+check("settings accept defaults", $settingsErrors === []);
+check("settings trim council member lines", $cleanSettings["council_members"] === "Member One\nMember Two");
+check("settings keep watermark enabled by default", $cleanSettings["watermark_enabled"] === "1");
+[$cleanNoWatermark, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["watermark_enabled" => "0"]));
+check("disabling watermark requires confirmation", $settingsErrors !== [] && $cleanNoWatermark["watermark_enabled"] === "1");
+[$cleanNoWatermark, $settingsErrors] = settings_validate_input(array_merge($settingsInput, [
+    "watermark_enabled" => "0",
+    "confirm_watermark" => "1",
+]));
+check("confirmed watermark removal accepted", $settingsErrors === [] && $cleanNoWatermark["watermark_enabled"] === "0");
+[$cleanMissing, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["barangay_name" => " "]));
+check("settings require barangay name", $settingsErrors !== []);
+$tooManyMembers = implode("\n", array_map(fn($i) => "Member $i", range(1, 21)));
+[$cleanTooMany, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["council_members" => $tooManyMembers]));
+check("settings reject more than 20 council members", $settingsErrors !== []);
+
+// CSV formula-injection protection.
+check("csv keeps normal text", csv_safe_cell("Juan Dela Cruz") === "Juan Dela Cruz");
+check("csv neutralizes equals formulas", csv_safe_cell("=1+1") === "'=1+1");
+check("csv neutralizes plus/minus/at formulas", csv_safe_cell("+cmd") === "'+cmd" && csv_safe_cell("-2+3") === "'-2+3" && csv_safe_cell("@SUM(A1)") === "'@SUM(A1)");
+check("csv neutralizes formulas after whitespace", csv_safe_cell("  =cmd") === "'  =cmd");
+check("csv keeps empty cells empty", csv_safe_cell("") === "");
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");

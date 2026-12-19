@@ -1,8 +1,9 @@
 <?php
 require __DIR__ . "/auth.php";
+require_once __DIR__ . "/../config/settings.php";
 
 if (function_exists("enforce_session_timeout")) {
-    enforce_session_timeout();
+    enforce_session_timeout($pdo);
 }
 
 if (!isset($_SESSION["staff_id"])) {
@@ -23,14 +24,18 @@ if (!$r) {
 
 log_action($pdo, "opened certificate", $r["request_number"]);
 
-// Sample names only. Add the real ones if the barangay approves the system
-$captain   = "HON. JUAN DELA CRUZ";
-$members   = ["SAMPLE MEMBER 1", "SAMPLE MEMBER 2", "SAMPLE MEMBER 3",
-              "SAMPLE MEMBER 4", "SAMPLE MEMBER 5", "SAMPLE MEMBER 6",
-              "SAMPLE MEMBER 7"];
-$sk        = "HON. SAMPLE SK CHAIRMAN";
-$secretary = "SAMPLE SECRETARY";
-$treasurer = "SAMPLE TREASURER";
+$settings = get_settings($pdo);
+$barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Estefania";
+$city = trim((string) ($settings["city"] ?? "")) ?: "Bacolod City";
+$addressLine = trim((string) ($settings["address_line"] ?? "")) ?: ($barangayName . ", " . $city . " 6100, Philippines");
+$contactNumbers = trim((string) ($settings["contact_numbers"] ?? ""));
+$motto = trim((string) ($settings["motto"] ?? ""));
+$watermarkEnabled = ($settings["watermark_enabled"] ?? "1") === "1";
+$captain   = trim((string) ($settings["captain_name"] ?? "")) ?: "HON. SAMPLE PUNONG BARANGAY";
+$members   = setting_lines((string) ($settings["council_members"] ?? ""));
+$sk        = trim((string) ($settings["sk_chair_name"] ?? ""));
+$secretary = trim((string) ($settings["secretary_name"] ?? ""));
+$treasurer = trim((string) ($settings["treasurer_name"] ?? ""));
 
 $titles = [
     "indigency"  => "CERTIFICATE OF INDIGENCY",
@@ -73,10 +78,10 @@ if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
 function blank($v) { return '<span class="blank">' . h($v) . '</span>'; }
 
 $who   = "This is to certify that " . blank($name) . ", $ageText, $sexWord, Filipino Citizen";
-$where = blank($address) . (stripos($address, "Estefania") === false ? ", Barangay Estefania" : "") . ", Bacolod City";
+$where = blank($address) . (stripos($address, $barangayName) === false ? ", " . h($barangayName) : "") . ", " . h($city);
 $forP  = blank($purpose);
 $issued = 'Issued this ' . blank(date("jS")) . ' day of ' . blank(date("F")) . ', ' . date("Y")
-        . ' at Barangay Estefania, Bacolod City, Philippines.';
+        . ' at ' . h($barangayName) . ', ' . h($city) . ', Philippines.';
 
 $paras = [];
 $attest = false;
@@ -153,6 +158,7 @@ function logo($file, $label) {
   h1 { text-align: center; font-size: 27px; margin: 0 0 6px; }
   h1.long { font-size: 21px; }
   .for { border: 1px solid #000; border-radius: 8px; padding: 4px 10px; text-align: center; font-weight: bold; text-transform: uppercase; }
+  .ref-line { text-align: center; font-size: 11px; margin: -3px 0 8px; letter-spacing: 0.02em; }
   .text { text-indent: .5in; text-align: justify; }
   .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
   .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .55in; line-height: 1.3; }
@@ -166,15 +172,17 @@ function logo($file, $label) {
 <body>
 <button class="print" onclick="window.print()">Print</button>
 <div class="page">
+  <?php if ($watermarkEnabled): ?>
   <!-- Keep this mark while the system is only a school demo -->
   <div class="sample">SAMPLE - NOT VALID</div>
+  <?php endif; ?>
 
   <header>
-    <div><?= logo("seal.png", "Barangay seal") ?><div class="motto">ASENSO ESTEFANIA!</div></div>
+    <div><?= logo("seal.png", "Barangay seal") ?><?php if ($motto !== ""): ?><div class="motto"><?= h($motto) ?></div><?php endif; ?></div>
     <div>
       <div>Republic of the Philippines</div>
       <h2>TANGGAPAN NG SANGGUNIANG BARANGAY</h2>
-      <b>Barangay Estefania, Bacolod City 6100, Philippines<br>034 - 433 - 5108; 034 - 707 - 0817</b>
+      <b><?= h($addressLine) ?></b><?php if ($contactNumbers !== ""): ?><br><?= h($contactNumbers) ?><?php endif; ?>
     </div>
     <?= logo("bagong.png", "Bagong Pilipinas") ?>
   </header>
@@ -183,15 +191,18 @@ function logo($file, $label) {
     <aside>
       <p><u>Punong Barangay</u></p>
       <p><b><?= h($captain) ?></b></p>
+      <?php if ($members): ?>
       <p><u>Members, Sangguniang Barangay</u></p>
       <?php foreach ($members as $m): ?><p><b>HON. <?= h($m) ?></b></p><?php endforeach; ?>
-      <p><b><?= h($sk) ?></b><br>SK Chairman</p>
-      <p><b><?= h($secretary) ?></b><br>Barangay Secretary</p>
-      <p><b><?= h($treasurer) ?></b><br>Barangay Treasurer</p>
+      <?php endif; ?>
+      <?php if ($sk !== ""): ?><p><b><?= h($sk) ?></b><br>SK Chairman</p><?php endif; ?>
+      <?php if ($secretary !== ""): ?><p><b><?= h($secretary) ?></b><br>Barangay Secretary</p><?php endif; ?>
+      <?php if ($treasurer !== ""): ?><p><b><?= h($treasurer) ?></b><br>Barangay Treasurer</p><?php endif; ?>
     </aside>
 
     <section>
       <h1<?= strlen($title) > 26 ? ' class="long"' : '' ?>><?= h($title) ?></h1>
+      <div class="ref-line">Reference No.: <strong><?= h($r["request_number"] ?? "") ?></strong></div>
       <div class="for">*For &nbsp; <?= h($purpose) ?></div>
       <p><b><i>TO WHOM IT MAY CONCERN:</i></b></p>
       <?php foreach ($paras as $p): ?>
