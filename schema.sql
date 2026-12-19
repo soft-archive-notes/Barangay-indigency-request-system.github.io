@@ -1,0 +1,57 @@
+-- Barangay Document Request System schema (MySQL / MariaDB, utf8mb4)
+
+CREATE TABLE IF NOT EXISTS staff (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'staff',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_staff_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS requests (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    request_number VARCHAR(32) DEFAULT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    middle_name VARCHAR(100) NOT NULL DEFAULT '',
+    last_name VARCHAR(100) NOT NULL,
+    sex VARCHAR(10) NOT NULL DEFAULT '',
+    birthdate DATE DEFAULT NULL,
+    address VARCHAR(255) NOT NULL,
+    document_type VARCHAR(30) NOT NULL,
+    purpose VARCHAR(100) NOT NULL,
+    details VARCHAR(255) NOT NULL DEFAULT '',
+    status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_requests_number (request_number),
+    KEY idx_requests_status (status),
+    KEY idx_requests_type (document_type),
+    KEY idx_requests_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS office_status (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    status VARCHAR(20) NOT NULL DEFAULT 'open',
+    note VARCHAR(255) NOT NULL DEFAULT '',
+    updated_by VARCHAR(50) NOT NULL DEFAULT '',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS logs (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    staff_id INT UNSIGNED NOT NULL,
+    username VARCHAR(50) NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    request_number VARCHAR(32) NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_logs_created (created_at),
+    KEY idx_logs_staff (staff_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    bucket VARCHAR(30) NOT NULL,
+    hit_key VARCHAR(40) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY lookup (bucket, hit_key, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

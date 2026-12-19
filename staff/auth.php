@@ -1,10 +1,15 @@
 <?php
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    header("Pragma: no-cache");
+    $https = (!empty($_SERVER["HTTPS"]) && strtolower((string) $_SERVER["HTTPS"]) !== "off")
+        || ((int) ($_SERVER["SERVER_PORT"] ?? 0) === 443)
+        || strtolower(trim(explode(",", (string) ($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? ""))[0])) === "https";
     ini_set("session.use_strict_mode", "1");
     session_set_cookie_params([
         "lifetime" => 0,
         "path" => "/",
-        "secure" => true,
+        "secure" => $https,
         "httponly" => true,
         "samesite" => "Lax",
     ]);
@@ -12,6 +17,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/office.php";
 
 define("SESSION_IDLE_TIMEOUT", 1800);
 
@@ -63,6 +69,10 @@ function check_token(): void {
 }
 
 function make_log_table(PDO $pdo): void {
+    static $ready = false;
+    if ($ready) {
+        return;
+    }
     $pdo->exec(
         "CREATE TABLE IF NOT EXISTS logs (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -73,6 +83,7 @@ function make_log_table(PDO $pdo): void {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     );
+    $ready = true;
 }
 
 function log_action(PDO $pdo, string $action, string $ref = ""): void {
@@ -128,7 +139,6 @@ function page_top(string $title): void {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>' . h($title) . ' — Barangay Staff</title>
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #f3f5f8;
@@ -234,7 +244,9 @@ function page_top(string $title): void {
       border-radius: 8px;
       background: var(--card);
       color: var(--ink);
-      font: 0.95rem/1.35 inherit;
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.35;
     }
     input::placeholder { color: var(--muted); }
     input:focus, select:focus {
@@ -268,7 +280,10 @@ function page_top(string $title): void {
       border-radius: 8px;
       background: var(--accent);
       color: var(--on);
-      font: 600 0.92rem/1.2 inherit;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.2;
       cursor: pointer;
     }
     button:hover { background: var(--accent-2); }
@@ -301,27 +316,4 @@ function page_bottom(): void {
     echo '  </div>
 </body>
 </html>';
-}
-
-
-function get_office_status(PDO $pdo): array {
-    $stmt = $pdo->query("SELECT status, note, updated_by, updated_at FROM office_status ORDER BY id DESC LIMIT 1");
-    $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
-    return $row ?: ["status" => "open", "note" => "", "updated_by" => "", "updated_at" => ""];
-}
-
-function set_office_status(PDO $pdo, string $status, string $note, string $actor): void {
-    $status = strtolower(trim($status));
-    if (!preg_match('/^[a-z_]{1,20}$/', $status)) {
-        $status = "open";
-    }
-    $note = mb_substr(trim($note), 0, 255);
-    $id = $pdo->query("SELECT id FROM office_status ORDER BY id DESC LIMIT 1")->fetchColumn();
-    if ($id) {
-        $stmt = $pdo->prepare("UPDATE office_status SET status = ?, note = ?, updated_by = ? WHERE id = ?");
-        $stmt->execute([$status, $note, $actor, $id]);
-    } else {
-        $stmt = $pdo->prepare("INSERT INTO office_status (status, note, updated_by) VALUES (?, ?, ?)");
-        $stmt->execute([$status, $note, $actor]);
-    }
 }

@@ -5,9 +5,6 @@ enforce_session_timeout();
 date_default_timezone_set("Asia/Manila");
 
 // Security: only logged-in staff reach anything below, including POST actions
-if (function_exists("enforce_session_timeout")) {
-    enforce_session_timeout();
-}
 if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
@@ -15,21 +12,19 @@ if (!isset($_SESSION["staff_id"])) {
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "update_office_status") {
     check_token();
-    $new_status = (string) ($_POST["office_status"] ?? "open");
+    $new_status = normalize_office_status((string) ($_POST["office_status"] ?? "open"));
     $new_note = (string) ($_POST["office_note"] ?? "");
+    $office_note_defaults = [
+        "open" => "Office is currently accepting requests.",
+        "limited" => "Limited service today (field duty). You can still submit a request and claim it later.",
+        "closed" => "Office is currently closed, but you can still submit a request. Please come again tomorrow.",
+    ];
+    if (trim($new_note) === "") { $new_note = $office_note_defaults[$new_status] ?? ""; }
     $actor = (string) ($_SESSION["username"] ?? "staff");
     set_office_status($pdo, $new_status, $new_note, $actor);
-    $log_stmt = $pdo->prepare(
-        "INSERT INTO logs (username, action, request_number, created_at) VALUES (?, 'set_office_status', LEFT(?, 50), NOW())"
-    );
-    $log_stmt->execute([$actor, $new_status . ($new_note !== "" ? ": " . $new_note : "")]);
+    $summary = "set office status: " . $new_status . ($new_note !== "" ? " — " . $new_note : "");
+    log_action($pdo, mb_substr($summary, 0, 100));
     header("Location: dashboard.php?status_updated=1");
-    exit;
-}
-
-
-if (!isset($_SESSION["staff_id"])) {
-    header("Location: login.php");
     exit;
 }
 
@@ -188,6 +183,9 @@ $cur_at = $office_state["updated_at"] ?? "";
           <?php if ($cur_by !== ""): ?>by <?= htmlspecialchars($cur_by, ENT_QUOTES, "UTF-8") ?><?php endif; ?>
         <?php endif; ?>
       </p>
+      <?php if ($cur_note !== ""): ?>
+        <p style="margin:4px 0 0; font-size:0.9rem;">Note shown to residents: <em><?= htmlspecialchars($cur_note, ENT_QUOTES, "UTF-8") ?></em></p>
+      <?php endif; ?>
     </div>
     <?php if (isset($_GET["status_updated"]) && $_GET["status_updated"] === "1"): ?>
       <span style="font-size:0.88rem; padding:4px 10px; border-radius:999px; background:#e6f4ea; color:#137333;">
@@ -201,7 +199,7 @@ $cur_at = $office_state["updated_at"] ?? "";
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
       <label style="display:grid; gap:4px; font-size:0.9rem;">
         Status
-        <select name="office_status" style="padding:8px 10px; border-radius:10px; border:1px solid #d0d7de;">
+        <select id="office_status" name="office_status" style="padding:8px 10px; border-radius:10px; border:1px solid #d0d7de;">
           <option value="open" <?= $cur_status === "open" ? "selected" : "" ?>>Open (Normal Operations)</option>
           <option value="limited" <?= $cur_status === "limited" ? "selected" : "" ?>>Limited / Field Duty</option>
           <option value="closed" <?= $cur_status === "closed" ? "selected" : "" ?>>Closed</option>
@@ -209,7 +207,7 @@ $cur_at = $office_state["updated_at"] ?? "";
       </label>
       <label style="display:grid; gap:4px; font-size:0.9rem;">
         Office Note / Hours
-        <input type="text" name="office_note" maxlength="180" value="<?= htmlspecialchars($cur_note, ENT_QUOTES, "UTF-8") ?>" placeholder="e.g., Open 8AM–5PM or Field duty until 1PM" style="padding:8px 10px; border-radius:10px; border:1px solid #d0d7de;">
+        <input type="text" id="office_note" name="office_note" maxlength="180" value="<?= h($cur_note) ?>" placeholder="e.g., Open 8AM–5PM or Field duty until 1PM" style="padding:8px 10px; border-radius:10px; border:1px solid #d0d7de;">
       </label>
     </div>
     <div>
@@ -219,6 +217,33 @@ $cur_at = $office_state["updated_at"] ?? "";
     </div>
   </form>
 </section>
+<script>
+// office_note_v2
+(() => {
+  const sel = document.getElementById("office_status");
+  const note = document.getElementById("office_note");
+  if (!sel || !note) return;
+  const defaults = {
+    open: "Office is currently accepting requests.",
+    limited: "Limited service today (field duty). You can still submit a request and claim it later.",
+    closed: "Office is currently closed, but you can still submit a request. Please come again tomorrow."
+  };
+  const hint = () => { note.placeholder = defaults[sel.value] || ""; };
+  hint();
+  sel.addEventListener("change", () => { note.value = ""; hint(); });
+  if (note.form) {
+    note.form.addEventListener("submit", e => {
+      const t = note.value;
+      const closedBad = sel.value === "closed" && /\b(accepting|open)\b/i.test(t);
+      const openBad = sel.value === "open" && /\bclosed?\b/i.test(t);
+      if ((closedBad || openBad) &&
+          !confirm("The status is " + sel.value.toUpperCase() + " but the note says: \"" + t + "\". Save anyway?")) {
+        e.preventDefault();
+      }
+    });
+  }
+})();
+</script>
 
 <?php
 echo '<style>
@@ -468,7 +493,7 @@ echo '</section>';
 
 if ($ref === "") {
 ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="../assets/vendor/html5-qrcode.min.js"></script>
 <script>
   const button = document.getElementById("scan");
 

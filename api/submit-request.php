@@ -89,6 +89,13 @@ if (
     exit;
 }
 
+// "Other" is only useful when the resident explains the purpose.
+if ($purpose === "Other" && $details === "") {
+    http_response_code(422);
+    echo json_encode(["error" => "Please describe the purpose when you select Other."]);
+    exit;
+}
+
 // Check field lengths
 if (
     strlen($first) > 100 ||
@@ -103,9 +110,6 @@ if (
 }
 
 try {
-
-    // Use Philippine time for the saved date too
-    $pdo->exec("SET time_zone = '+08:00'");
 
     $pdo->beginTransaction();
 

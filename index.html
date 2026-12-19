@@ -64,6 +64,7 @@
     .pill-open { background: var(--open-bg); color: var(--open-fg); }
     .pill-limited { background: var(--limited-bg); color: var(--limited-fg); }
     .pill-closed { background: var(--closed-bg); color: var(--closed-fg); }
+    .pill-unavailable { background: #eef1f5; color: #475569; }
     .refresh-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
     .status-note { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
     .banner { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; display: none; }
@@ -93,7 +94,7 @@
     .creators-card p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; }
     .creators-card p:last-child { margin-bottom: 0; }
   .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}.qr-caption{font-size:12.5px;font-weight:600}</style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
+<script src="assets/vendor/qrcode.min.js"></script></head>
 <body>
   <div class="container">
     <header class="topbar">
@@ -235,7 +236,7 @@
       const feedbackEl = document.getElementById("form-feedback");
 
       function applyStatusUI(state, noteText) {
-        const normalized = String(state || "open").toLowerCase();
+        const normalized = String(state || "").toLowerCase();
         pillEl.className = "pill";
         bannerEl.className = "banner";
         bannerEl.textContent = "";
@@ -251,26 +252,35 @@
           noteEl.textContent = noteText || "The office is operating with limited capacity.";
           bannerEl.classList.add("banner-limited");
           bannerEl.textContent = "Limited processing capacity today. Your request can still be submitted.";
-        } else {
+        } else if (normalized === "open") {
           pillEl.classList.add("pill-open");
           pillEl.textContent = "Open";
           noteEl.textContent = noteText || "The office is currently accepting document requests.";
+        } else {
+          applyStatusUnavailable();
         }
+      }
+
+      function applyStatusUnavailable() {
+        pillEl.className = "pill pill-unavailable";
+        pillEl.textContent = "Unavailable";
+        noteEl.textContent = "We could not verify the office status right now. Please call the barangay office before visiting.";
+        bannerEl.className = "banner";
+        bannerEl.textContent = "";
       }
 
       async function loadOfficeStatus() {
         refreshBtn.disabled = true;
         try {
           const res = await fetch("api/office-status.php?_=" + Date.now(), { cache: "no-store" });
-          if (!res.ok) throw new Error("Status fetch failed");
-          const data = await res.json();
-          if (data && data.ok) {
+          const data = await res.json().catch(() => null);
+          if (res.ok && data && data.ok) {
             applyStatusUI(data.status, data.note);
           } else {
-            applyStatusUI("open", "Office availability is ready for submissions.");
+            applyStatusUnavailable();
           }
         } catch (_err) {
-          applyStatusUI("open", "Office availability is ready for submissions.");
+          applyStatusUnavailable();
         } finally {
           refreshBtn.disabled = false;
         }
@@ -316,11 +326,21 @@
           purposeEl.appendChild(o);
         });
         if (list.length === 1) purposeEl.value = list[0];
+        updateDetailsRequirement();
+      }
+      function updateDetailsRequirement() {
         const biz = typeEl.value === "business";
-        detailsLabel.textContent = biz ? "Business Name and Type *" : "Additional Details (Optional)";
-        detailsEl.placeholder = biz ? "Example: Maria's Sari-Sari Store (retail)" : "Hospital, school, or brief context if needed...";
+        const other = purposeEl.value === "Other";
+        detailsLabel.textContent = biz
+          ? "Business Name and Type *"
+          : (other ? "Describe the Purpose *" : "Additional Details (Optional)");
+        detailsEl.required = biz || other;
+        detailsEl.placeholder = biz
+          ? "Example: Maria's Sari-Sari Store (retail)"
+          : (other ? "Briefly describe the purpose..." : "Hospital, school, or brief context if needed...");
       }
       typeEl.addEventListener("change", updateType);
+      purposeEl.addEventListener("change", updateDetailsRequirement);
       updateType();
 
       // error-notify: scroll to any error message and vibrate (Android Chrome)
@@ -365,6 +385,11 @@
         if (docType === "business" && !details) {
           feedbackEl.className = "alert alert-error";
           feedbackEl.textContent = "Please enter your business name and type.";
+          return;
+        }
+        if (purpose === "Other" && !details) {
+          feedbackEl.className = "alert alert-error";
+          feedbackEl.textContent = "Please describe the purpose when you select Other.";
           return;
         }
         submitBtn.disabled = true;

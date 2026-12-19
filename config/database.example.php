@@ -3,6 +3,8 @@
 // EXAMPLE ONLY. Copy this to database.php and fill in your own details.
 // Never upload database.php to GitHub.
 
+date_default_timezone_set("Asia/Manila");
+
 $host = "your-mysql-hostname";
 $dbname = "your-database-name";
 $username = "your-database-username";
@@ -18,6 +20,8 @@ try {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
         ]
     );
+    // Keep MySQL timestamps on Philippine time, matching PHP.
+    $pdo->exec("SET time_zone = '+08:00'");
 
 } catch (PDOException $e) {
     error_log($e->getMessage());
