@@ -108,6 +108,7 @@
       <p>Submit your document request online in a few quick steps and receive a reference number for barangay verification and processing.</p>
       <div class="actions">
         <a class="btn btn-primary" href="#request-form">Start a Request</a>
+        <a class="btn btn-secondary" href="track.php">Track a Request</a>
         <a class="btn btn-secondary" href="#from-creators">About This Portal</a>
       </div>
     </section>
@@ -403,7 +404,7 @@
             const refHtml = data.request_number
               ? `<div class="ref-code">Reference #: ${String(data.request_number).replace(/[<>&"]/g, "")}</div>`
               : "";
-            feedbackEl.innerHTML = `<strong>${String(data.message || "Request submitted.").replace(/[<>&"]/g, "")}</strong>${refHtml}`;
+            feedbackEl.innerHTML = `<strong>${String(data.message || "Request submitted.").replace(/[<>&"]/g, "")}</strong>${refHtml}<div style="margin-top:8px;font-size:13px;font-weight:500;">Save your reference number. You can check its status anytime on the <a href="track.php" style="color:inherit;font-weight:700;">Track Request</a> page using your reference and last name.</div>`;
             setTimeout(() => feedbackEl.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
             const _ref = data.request_number ? String(data.request_number).replace(/[<>&"]/g, "") : "";
             if (_ref && typeof window.QRCode === "function") {

@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . "/auth.php";
 
-enforce_session_timeout();
+enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
 
 // Security: only logged-in staff reach anything below, including POST actions
@@ -9,6 +9,11 @@ if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
 }
+
+$requestCols = db_table_columns($pdo, "requests");
+$hasRemarks = in_array("remarks", $requestCols, true)
+    && in_array("processed_by", $requestCols, true)
+    && in_array("processed_at", $requestCols, true);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "update_office_status") {
     check_token();
@@ -84,6 +89,64 @@ function dash_pager(int $page, int $totalPages, int $total, string $status, stri
     $out .= $page < $totalPages ? $btn($page + 1, "Next &rarr;") : '<span class="pager-btn disabled">Next &rarr;</span>';
     return $out . '</div></nav>';
 }
+$role = strtolower((string) ($_SESSION["role"] ?? "staff"));
+
+// Admin-only CSV export of the current list filters (never lookup mode).
+if (($_GET["export"] ?? "") === "csv") {
+    if ($role !== "admin") {
+        http_response_code(403);
+        exit("Admins only.");
+    }
+    if ($ref !== "") {
+        header("Location: " . dash_url($statusFilter, $typeFilter));
+        exit;
+    }
+    require_once __DIR__ . "/../config/export.php";
+    $where = [];
+    $params = [];
+    if ($statusFilter !== "all") { $where[] = "status = ?"; $params[] = $statusFilter; }
+    if ($typeFilter !== "all") { $where[] = "document_type = ?"; $params[] = $typeFilter; }
+    $whereSql = $where ? " WHERE " . implode(" AND ", $where) : "";
+    try {
+        $stmt = $pdo->prepare("SELECT * FROM requests" . $whereSql . " ORDER BY id DESC LIMIT 5000");
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+    } catch (Throwable $e) {
+        error_log("Request export failed: " . $e->getMessage());
+        http_response_code(500);
+        exit("Could not export requests right now.");
+    }
+    log_action($pdo, "exported requests CSV (" . count($rows) . " rows)");
+    csv_send_headers("requests-" . date("Ymd-His") . ".csv");
+    $out = fopen("php://output", "w");
+    csv_write_row($out, [
+        "request_number", "created_at", "last_name", "first_name", "middle_name",
+        "document_type", "purpose", "details", "sex", "birthdate", "address",
+        "status", "remarks", "processed_by", "processed_at",
+    ]);
+    foreach ($rows as $row) {
+        csv_write_row($out, [
+            $row["request_number"] ?? "",
+            $row["created_at"] ?? "",
+            $row["last_name"] ?? "",
+            $row["first_name"] ?? "",
+            $row["middle_name"] ?? "",
+            $docLabels[$row["document_type"] ?? ""] ?? ($row["document_type"] ?? ""),
+            $row["purpose"] ?? "",
+            $row["details"] ?? "",
+            $row["sex"] ?? "",
+            $row["birthdate"] ?? "",
+            $row["address"] ?? "",
+            $row["status"] ?? "",
+            $row["remarks"] ?? "",
+            $row["processed_by"] ?? "",
+            $row["processed_at"] ?? "",
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -91,8 +154,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = (string) ($_POST["action"] ?? "");
 
     if ($action === "logout") {
-        $_SESSION = [];
-        session_destroy();
+        log_action($pdo, "logout");
+        auth_destroy_session();
         header("Location: login.php");
         exit;
     }
@@ -100,23 +163,44 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $statuses = ["approve" => "approved", "reject" => "rejected"];
 
     if (isset($statuses[$action])) {
-        try {
-            $stmt = $pdo->prepare(
-                "UPDATE requests SET status = ? WHERE id = ? AND status = 'pending'"
-            );
-            $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0)]);
-            if ($stmt->rowCount() > 0) {
-                log_action($pdo, $statuses[$action], $ref);
+        $remarks = trim((string) ($_POST["remarks"] ?? ""));
+        if (mb_strlen($remarks) > 255) {
+            $error = "Remarks must be 255 characters or fewer.";
+        } else {
+            try {
+                if ($hasRemarks) {
+                    $stmt = $pdo->prepare(
+                        "UPDATE requests SET status = ?, remarks = ?, processed_by = ?, processed_at = NOW()
+                         WHERE id = ? AND status = 'pending'"
+                    );
+                    $stmt->execute([
+                        $statuses[$action],
+                        $remarks,
+                        (string) ($_SESSION["username"] ?? ""),
+                        (int) ($_POST["id"] ?? 0),
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare(
+                        "UPDATE requests SET status = ? WHERE id = ? AND status = 'pending'"
+                    );
+                    $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0)]);
+                }
+                if ($stmt->rowCount() > 0) {
+                    log_action($pdo, $statuses[$action], $ref);
+                }
+                $query = "ref=" . rawurlencode($ref);
+                if ($statusFilter !== "all") {
+                    $query .= "&status=" . rawurlencode($statusFilter);
+                }
+                if ($typeFilter !== "all") {
+                    $query .= "&type=" . rawurlencode($typeFilter);
+                }
+                header("Location: dashboard.php?" . $query);
+                exit;
+            } catch (PDOException $e) {
+                error_log("Dashboard status update failed: " . $e->getMessage());
+                $error = "Could not update request status. Please try again.";
             }
-            $query = "ref=" . rawurlencode($ref);
-            if ($statusFilter !== "all") {
-                $query .= "&status=" . rawurlencode($statusFilter);
-            }
-            header("Location: dashboard.php?" . $query);
-            exit;
-        } catch (PDOException $e) {
-            error_log("Dashboard status update failed: " . $e->getMessage());
-            $error = "Could not update request status. Please try again.";
         }
     }
 }
@@ -148,7 +232,6 @@ if ($ref !== "") {
 }
 
 $token = h(csrf_token());
-$role = strtolower((string) ($_SESSION["role"] ?? "staff"));
 
 page_top($ref === "" ? "Requests" : "Request");
 
@@ -158,10 +241,13 @@ echo '<div class="session-bar session-top">
     <span>Signed in as <strong>' . h($_SESSION["username"]) . '</strong></span>
     <span class="badge ' . $roleBadgeClass . '">' . h($role) . '</span>
   </div>
-  <form method="post" style="margin:0;">
-    <input type="hidden" name="token" value="' . $token . '">
-    <button name="action" value="logout" class="btn-logout">Log out</button>
-  </form>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <a class="nav-btn" href="account.php" style="padding:6px 12px; font-size:0.8rem;">My Account</a>
+    <form method="post" style="margin:0;">
+      <input type="hidden" name="token" value="' . $token . '">
+      <button name="action" value="logout" class="btn-logout">Log out</button>
+    </form>
+  </div>
 </div>';
 
 ?>
@@ -319,6 +405,8 @@ echo '<style>
   .req-doc { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
   .req-name { font-weight: 700; font-size: 1rem; margin-bottom: 3px; overflow-wrap: anywhere; }
   .req-meta { font-size: 0.86rem; color: var(--label); line-height: 1.45; overflow-wrap: anywhere; }
+  .req-remarks { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--line-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
+  .req-remark-field { display:block; width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:0.88rem; }
   .actions { display: flex; gap: 10px; margin-top: 14px; }
   @media (max-width: 520px) {
     .actions { flex-direction: column; }
@@ -396,7 +484,12 @@ if ($ref === "") {
     }
     echo '</div>';
     if ($role === "admin") {
-        echo '<a class="nav-btn" href="admin.php">Staff Accounts &amp; Activity</a>';
+        echo '<div class="filter-pills">';
+        echo '<a class="nav-btn" href="admin.php">Staff &amp; Settings</a>';
+        $exportUrl = dash_url($statusFilter, $typeFilter);
+        $exportUrl .= (strpos($exportUrl, "?") === false ? "?" : "&") . "export=csv";
+        echo '<a class="nav-btn" href="' . h($exportUrl) . '" onclick="return confirm(\'Export contains resident personal data. Store it securely and delete when no longer needed. Continue?\')">Export CSV</a>';
+        echo '</div>';
     }
     echo '</div>';
 
@@ -469,13 +562,32 @@ if (!$requests) {
             <div class="req-name">' . h($name) . '</div>
             <div class="req-meta">' . h($r["address"]) . $personLine . '<br>Purpose: ' . h($purposeLine) . '</div>';
 
+        $remarks = trim((string) ($r["remarks"] ?? ""));
+        $processedBy = trim((string) ($r["processed_by"] ?? ""));
+        $processedAt = trim((string) ($r["processed_at"] ?? ""));
+        if ($remarks !== "") {
+            echo '<div class="req-remarks"><strong>Remarks:</strong> ' . h($remarks) . '</div>';
+        }
+        if ($status !== "pending" && ($processedBy !== "" || $processedAt !== "")) {
+            $processedBits = [];
+            if ($processedBy !== "") { $processedBits[] = "by " . $processedBy; }
+            if ($processedAt !== "") { $processedBits[] = $processedAt; }
+            echo '<div class="req-meta" style="margin-top:5px; font-size:0.78rem;">Processed ' . h(implode(" · ", $processedBits)) . '</div>';
+        }
+
         if ($ref !== "" && $status === "pending") {
-            echo '<form method="post" class="actions">
+            echo '<form method="post" style="margin-top:14px;">
                 <input type="hidden" name="token" value="' . $token . '">
                 <input type="hidden" name="id" value="' . (int) $r["id"] . '">
                 <input type="hidden" name="ref" value="' . h($ref) . '">
-                <button name="action" value="approve" onclick="return confirm(\'Approve this request?\')">Approve</button>
-                <button name="action" value="reject" class="reject" onclick="return confirm(\'Reject this request?\')">Reject</button>
+                <label style="display:block; margin-bottom:9px;">
+                  <span class="field-label">Remark for resident (optional)</span>
+                  <input type="text" name="remarks" maxlength="255" class="req-remark-field" placeholder="e.g., Ready for pickup after 2 working days; bring a valid ID">
+                </label>
+                <div class="actions" style="margin-top:0;">
+                  <button name="action" value="approve" onclick="return confirm(\'Approve this request?\')">Approve</button>
+                  <button name="action" value="reject" class="reject" onclick="return confirm(\'Reject this request?\')">Reject</button>
+                </div>
             </form>';
         }
 
