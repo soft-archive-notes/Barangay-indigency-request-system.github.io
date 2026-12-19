@@ -6,6 +6,8 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
         || ((int) ($_SERVER["SERVER_PORT"] ?? 0) === 443)
         || strtolower(trim(explode(",", (string) ($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? ""))[0])) === "https";
     ini_set("session.use_strict_mode", "1");
+    ini_set("session.use_only_cookies", "1");
+    ini_set("session.cookie_httponly", "1");
     session_set_cookie_params([
         "lifetime" => 0,
         "path" => "/",
@@ -20,30 +22,115 @@ require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/office.php";
 
 define("SESSION_IDLE_TIMEOUT", 1800);
+define("SESSION_ABSOLUTE_TIMEOUT", 43200);
+define("AUTH_DUMMY_PASSWORD_HASH", '$2y$12$n0Ko9H/39hNxzkB7EhLek.7YZZ5AyuV1tDlQ.vXNCdEqieDyFe4U6');
 
-function enforce_session_timeout(): void {
+require_once __DIR__ . "/../config/schema.php";
+
+function auth_clear_cookie(): void {
+    if (!ini_get("session.use_cookies")) {
+        return;
+    }
+    $params = session_get_cookie_params();
+    setcookie(session_name(), "", [
+        "expires" => time() - 42000,
+        "path" => $params["path"],
+        "domain" => $params["domain"] ?? "",
+        "secure" => (bool) ($params["secure"] ?? false),
+        "httponly" => (bool) ($params["httponly"] ?? true),
+        "samesite" => $params["samesite"] ?? "Lax",
+    ]);
+}
+
+function auth_destroy_session(): void {
+    $_SESSION = [];
+    if (ini_get("session.use_cookies")) {
+        auth_clear_cookie();
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+}
+
+function auth_load_account(PDO $pdo, int $staffId): ?array {
+    $columns = db_table_columns($pdo, "staff");
+    $fields = ["id", "username", "role"];
+    foreach (["status", "session_version", "must_change_password"] as $col) {
+        if (in_array($col, $columns, true)) {
+            $fields[] = $col;
+        }
+    }
+    try {
+        $stmt = $pdo->prepare("SELECT " . implode(", ", $fields) . " FROM staff WHERE id = ?");
+        $stmt->execute([$staffId]);
+        $row = $stmt->fetch();
+    } catch (Throwable $e) {
+        error_log("Account load failed: " . $e->getMessage());
+        return null;
+    }
+    if (!$row) {
+        return null;
+    }
+    $row["id"] = (int) $row["id"];
+    $row["username"] = (string) $row["username"];
+    $row["role"] = (string) $row["role"];
+    $row["status"] = isset($row["status"]) ? (string) $row["status"] : "active";
+    $row["session_version"] = isset($row["session_version"]) ? (int) $row["session_version"] : null;
+    $row["must_change_password"] = !empty($row["must_change_password"]);
+    return $row;
+}
+
+function enforce_session_timeout(?PDO $pdo = null): void {
     if (!isset($_SESSION["staff_id"])) {
         return;
     }
     $now = time();
     $last = (int) ($_SESSION["last_activity"] ?? $now);
-    if (($now - $last) >= SESSION_IDLE_TIMEOUT) {
-        $_SESSION = [];
-        if (ini_get("session.use_cookies")) {
-            $params = session_get_cookie_params();
-            setcookie(
-                session_name(),
-                "",
-                $now - 42000,
-                $params["path"],
-                $params["domain"],
-                $params["secure"],
-                $params["httponly"]
-            );
+    $started = (int) ($_SESSION["login_time"] ?? 0);
+    if (($now - $last) >= SESSION_IDLE_TIMEOUT
+        || ($started > 0 && ($now - $started) >= SESSION_ABSOLUTE_TIMEOUT)) {
+        $actor = (string) ($_SESSION["username"] ?? "");
+        $actorId = (int) ($_SESSION["staff_id"] ?? 0);
+        if ($pdo instanceof PDO) {
+            log_action($pdo, "session expired", "", $actor, $actorId);
         }
-        session_destroy();
+        auth_destroy_session();
         header("Location: login.php?timeout=1");
         exit;
+    }
+    if ($started <= 0) {
+        $_SESSION["login_time"] = $now;
+    }
+
+    $pdo = $pdo ?? ($GLOBALS["pdo"] ?? null);
+    if ($pdo instanceof PDO) {
+        $account = auth_load_account($pdo, (int) $_SESSION["staff_id"]);
+        if (!$account || $account["status"] !== "active") {
+            if ($account) {
+                log_action($pdo, "session ended: account disabled", "", $account["username"], $account["id"]);
+            }
+            auth_destroy_session();
+            header("Location: login.php?revoked=1");
+            exit;
+        }
+        if ($account["session_version"] !== null) {
+            $sessionVersion = isset($_SESSION["session_version"]) ? (int) $_SESSION["session_version"] : null;
+            if ($sessionVersion === null || $sessionVersion !== $account["session_version"]) {
+                log_action($pdo, "session ended: credentials changed", "", $account["username"], $account["id"]);
+                auth_destroy_session();
+                header("Location: login.php?revoked=1");
+                exit;
+            }
+        }
+        // Refresh identity/role from the database on every request so role
+        // changes and account disabling take effect immediately.
+        $_SESSION["username"] = $account["username"];
+        $_SESSION["role"] = $account["role"];
+        if ($account["must_change_password"] && basename((string) ($_SERVER["SCRIPT_NAME"] ?? "")) !== "account.php") {
+            $_SESSION["last_activity"] = $now;
+            header("Location: account.php?force=1");
+            exit;
+        }
     }
     $_SESSION["last_activity"] = $now;
 }
@@ -86,17 +173,17 @@ function make_log_table(PDO $pdo): void {
     $ready = true;
 }
 
-function log_action(PDO $pdo, string $action, string $ref = ""): void {
+function log_action(PDO $pdo, string $action, string $ref = "", ?string $actor = null, ?int $staffId = null): void {
     try {
         make_log_table($pdo);
         $stmt = $pdo->prepare(
             "INSERT INTO logs (staff_id, username, action, request_number) VALUES (?, ?, ?, ?)"
         );
         $stmt->execute([
-            (int) ($_SESSION["staff_id"] ?? 0),
-            (string) ($_SESSION["username"] ?? ""),
-            $action,
-            $ref
+            $staffId ?? (int) ($_SESSION["staff_id"] ?? 0),
+            mb_substr($actor ?? (string) ($_SESSION["username"] ?? ""), 0, 50),
+            mb_substr($action, 0, 100),
+            mb_substr($ref, 0, 32)
         ]);
     } catch (Throwable $e) {
         error_log("Activity log failed: " . $e->getMessage());

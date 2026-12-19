@@ -1,10 +1,16 @@
 -- Barangay Document Request System schema (MySQL / MariaDB, utf8mb4)
+-- Fresh installs: import this file. Existing installs: see docs/MIGRATION.md.
 
 CREATE TABLE IF NOT EXISTS staff (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'staff',
+    status ENUM('active', 'disabled') NOT NULL DEFAULT 'active',
+    session_version INT UNSIGNED NOT NULL DEFAULT 1,
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+    last_login_at DATETIME DEFAULT NULL,
+    password_changed_at DATETIME DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_staff_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -22,6 +28,9 @@ CREATE TABLE IF NOT EXISTS requests (
     purpose VARCHAR(100) NOT NULL,
     details VARCHAR(255) NOT NULL DEFAULT '',
     status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    remarks VARCHAR(255) NOT NULL DEFAULT '',
+    processed_by VARCHAR(50) NOT NULL DEFAULT '',
+    processed_at DATETIME DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_requests_number (request_number),
     KEY idx_requests_status (status),
@@ -54,4 +63,13 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     hit_key VARCHAR(40) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY lookup (bucket, hit_key, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS barangay_settings (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    setting_key VARCHAR(60) NOT NULL,
+    setting_value TEXT NOT NULL,
+    updated_by VARCHAR(50) NOT NULL DEFAULT '',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_settings_key (setting_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
